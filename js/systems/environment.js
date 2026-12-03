@@ -20,6 +20,9 @@ export class EnvironmentSystem {
         this._buildStars();
         this._buildClouds();
         this._buildLights();
+        this._buildRain();
+        this.isNightFlag = false;
+        this.forceRain = false;
         this.scene.fog = new THREE.FogExp2(0x91a5bd, 0.0028);
         this.setTimeOfDay(this.timeOfDay);
     }
@@ -160,6 +163,32 @@ export class EnvironmentSystem {
         this.cycleEnabled = enabled;
     }
 
+    _buildRain() {
+        const count = 900;
+        const positions = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+            positions[i * 3] = (Math.random() - 0.5) * 44;
+            positions[i * 3 + 1] = Math.random() * 18;
+            positions[i * 3 + 2] = (Math.random() - 0.5) * 44;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const mat = new THREE.PointsMaterial({
+            color: 0x93c5fd,
+            size: 0.09,
+            transparent: true,
+            opacity: 0.45,
+            depthWrite: false
+        });
+        this.rain = new THREE.Points(geo, mat);
+        this.rain.visible = false;
+        this.scene.add(this.rain);
+    }
+
+    isNight() {
+        return this.isNightFlag;
+    }
+
     setTimeScale(scale) {
         this.timeScale = THREE.MathUtils.clamp(scale, 0, 0.5);
     }
@@ -174,6 +203,7 @@ export class EnvironmentSystem {
         ).normalize();
 
         const daylight = THREE.MathUtils.smoothstep(sunHeight, -0.18, 0.32);
+        this.isNightFlag = sunHeight < 0.04;
         const dusk = THREE.MathUtils.smoothstep(sunHeight, -0.12, 0.12);
         this.skyUniforms.sunDirection.value.copy(sunDirection);
 
@@ -235,5 +265,21 @@ export class EnvironmentSystem {
             playerPosition.z + this.sunLight.position.z * 0.15
         );
         this.cloudGroup.rotation.y += dt * 0.0015;
+
+        if (this.rain) {
+            const active = this.isNightFlag || this.forceRain;
+            this.rain.visible = active;
+            if (active) {
+                this.rain.position.x = playerPosition.x;
+                this.rain.position.z = playerPosition.z;
+                const posAttr = this.rain.geometry.getAttribute('position');
+                for (let i = 0; i < posAttr.count; i++) {
+                    let y = posAttr.getY(i) - 18 * dt;
+                    if (y < 0) y = 18;
+                    posAttr.setY(i, y);
+                }
+                posAttr.needsUpdate = true;
+            }
+        }
     }
 }

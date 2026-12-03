@@ -246,8 +246,8 @@ const FURNITURE_CATALOG = Object.freeze({
             workbench: {
                 type: 'workbench',
                 name: 'Heavy Steel Workbench',
-                labelTag: 'DISPLAY SURFACE · WORKSHOP',
-                interactionType: 'surface',
+                labelTag: 'CRAFT & UPGRADE · WORKSHOP',
+                interactionType: 'functional',
                 isContainer: false,
                 spawnChance: 0.62,
                 minRolls: 1,
@@ -1448,6 +1448,16 @@ const FURNITURE_CATALOG = Object.freeze({
                 });
             }
 
+            clearAll() {
+                for (const item of this.furnitureList) {
+                    if (item.root) this.scene.remove(item.root);
+                }
+                this.furnitureList = [];
+                this.aabbColliders = [];
+                this.interactColliders = [];
+                this.generatorPowered = false;
+            }
+
             clearContainerSlots(zoneId = null) {
                 this.furnitureList.forEach((f) => {
                     if (zoneId && f.zoneId !== zoneId) return;
@@ -1468,7 +1478,7 @@ const FURNITURE_CATALOG = Object.freeze({
                 });
             }
 
-            activateFunctionalAsset(item, { vitals, audio, lootManager, playerPos }) {
+            activateFunctionalAsset(item, { vitals, audio, lootManager, playerPos, combat, itemRig, inventory, onStartExtraction }) {
                 if (!item || item.interactionType !== 'functional') return null;
 
                 if (item.type === 'water_dispenser') {
@@ -1532,22 +1542,58 @@ const FURNITURE_CATALOG = Object.freeze({
                         return { message: `${item.name} depleted (0/3 charges)`, color: '#94a3b8' };
                     }
                     item.usesRemaining -= 1;
-                    vitals.applyConsumable({ health: 25, stamina: 10 });
+                    const healAmount = this.generatorPowered ? 40 : 20;
+                    vitals.applyConsumable({ health: healAmount, stamina: 15 });
                     audio.playConsumeSound('medical');
                     if (item.usesRemaining <= 0 && item.stateRefs.screenMat) {
                         item.stateRefs.screenMat.color.setHex(0xf43f5e);
                     }
                     return {
-                        message: `Triage Aid Applied (+25 Health · ${item.usesRemaining}/${item.spec.maxUses} charges)`,
+                        message: `Triage Aid Applied (+${healAmount} Health${this.generatorPowered ? ' · Powered Boost' : ' · Battery'} · ${item.usesRemaining}/${item.spec.maxUses} left)`,
                         color: '#fb7185'
+                    };
+                }
+
+                if (item.type === 'workbench') {
+                    if (itemRig) itemRig.rechargeFlashlight(100);
+                    const res = combat ? combat.suppressActiveWeapon() : null;
+                    audio.playClickSound(780);
+                    if (res && !res.already) {
+                        return {
+                            message: `Workbench: Fitted Field Suppressor on ${res.name} + Flashlight Recharged (100%)`,
+                            color: '#34d399'
+                        };
+                    }
+                    return {
+                        message: `Workbench: Flashlight Recharged (100%)${res ? ` · ${res.name} already suppressed` : ' · Hold a firearm to suppress'}`,
+                        color: '#38bdf8'
                     };
                 }
 
                 if (item.type === 'radio_console') {
                     const count = lootManager.pulseScanNearbyPickups(playerPos, 45);
                     audio.playScannerBeep();
+                    if (this.generatorPowered && !item._supplyDropCalled) {
+                        item._supplyDropCalled = true;
+                        const drops = [['trauma_kit', 1], ['rifle_ammo', 2], ['pistol_ammo', 2]];
+                        drops.forEach(([dropId, qty], idx) => {
+                            lootManager.spawnWorldItem({
+                                itemId: dropId,
+                                quantity: qty,
+                                x: playerPos.x + (idx - 1) * 1.1,
+                                y: 0.25,
+                                z: playerPos.z - 1.4,
+                                containerLabel: 'AIRDROP'
+                            });
+                        });
+                        if (onStartExtraction) onStartExtraction();
+                        return {
+                            message: `Extraction Beacon Activated! Supply Drop delivered + 45s Holdout Started`,
+                            color: '#fbbf24'
+                        };
+                    }
                     return {
-                        message: `Comms Transceiver Pulse: ${count} surface loot nodes highlighted (45m)`,
+                        message: `Comms Transceiver Pulse: ${count} loot nodes highlighted (Power Generator to call Extraction)`,
                         color: '#38bdf8'
                     };
                 }

@@ -59,6 +59,7 @@ browser-local exports are not automatically persisted by Vercel.
 - `F`: toggle the flashlight while it is selected
 - `E`: interact with pickups, containers, and functional stations
 - `Q`: drop the selected hotbar item
+- `B`: deploy a sandbag barricade using one Composite Test Plate
 - `1` through `8`: select a hotbar item
 - `F3`: open/close the developer menu
 
@@ -67,8 +68,10 @@ pistol ammunition. The main game includes axe, knife, sword, pistol, assault
 rifle, sniper rifle, shotgun, and machine gun; first-person procedural models;
 alternating sword swings; firearm recoil and reload animations; hitscan spread;
 pooled firing effects; ammo reserves; and damageable practice targets. Firearms
-do not use aim-down-sights. The standalone Combat Lab remains available from the
-workbench as a separate prototype.
+do not use aim-down-sights. Zombie waves, survival combat, barricade placement,
+and a generator-powered extraction holdout are now part of the main game. The
+standalone Combat Lab remains available from the workbench as a separate
+prototype.
 
 Click **RESET FURNITURE LOOT** in the developer menu or inventory loot tab to
 reset furniture loot and respawn Testing Grounds pickups. The developer menu can
@@ -89,5 +92,5 @@ matching sound events after the first user gesture. The `assets/README.md`
 contains examples and the complete folder conventions. The asset registry is
 also available through `window.SurvivalGame.assets`.
 
-The Map Builder saves map layouts as JSON. Runtime loading for custom maps is
-not yet implemented.
+The Map Builder saves map layouts as JSON. To load one into the game, open the
+developer menu with `F3` and choose **Load Map JSON** in its tools panel.

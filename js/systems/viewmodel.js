@@ -141,6 +141,7 @@ export class FirstPersonItemRig {
         this.actionGroup.add(this.propGroup, this.handGroup);
 
         this.flashlightOn = false;
+        this.flashlightBattery = 100;
         this.spotLight = new THREE.SpotLight(0xfef9c3, 0, 32, THREE.MathUtils.degToRad(34), 0.45, 1.1);
         this.spotLight.position.set(0, 0.02, -0.15);
         const spotTarget = new THREE.Object3D();
@@ -459,9 +460,14 @@ export class FirstPersonItemRig {
 
     toggleFlashlight() {
         if (this.currentItemId !== 'flashlight') return false;
+        if (!this.flashlightOn && this.flashlightBattery <= 0) return false;
         this.flashlightOn = !this.flashlightOn;
         this.spotLight.intensity = this.flashlightOn ? 3.4 : 0;
         return this.flashlightOn;
+    }
+
+    rechargeFlashlight(amount = 100) {
+        this.flashlightBattery = Math.min(100, this.flashlightBattery + amount);
     }
 
     triggerUseAnimation() {
@@ -469,6 +475,17 @@ export class FirstPersonItemRig {
     }
 
     update(dt, { speed, isSprinting, yawDelta, swingAnimation = null, combatAnimation = null }) {
+        if (this.flashlightOn && this.currentItemId === 'flashlight') {
+            this.flashlightBattery = Math.max(0, this.flashlightBattery - 2.2 * dt);
+            if (this.flashlightBattery <= 0) {
+                this.flashlightOn = false;
+                this.spotLight.intensity = 0;
+            } else if (this.flashlightBattery < 18) {
+                this.spotLight.intensity = Math.random() > 0.15 ? 2.4 : 0.6;
+            } else {
+                this.spotLight.intensity = 3.4;
+            }
+        }
         if (!this.root.visible) return;
         if (speed > 0.35) this.bobTimer += dt * (isSprinting ? 11 : 8.2);
         const moving = speed > 0.35;
@@ -496,17 +513,22 @@ export class FirstPersonItemRig {
 
             const recoil = Math.max(0, state.recoil || 0);
             const reloadPulse = state.reloading ? Math.sin(Math.PI * THREE.MathUtils.clamp(state.reloadProgress, 0, 1)) : 0;
+            const aiming = Boolean(state.isAiming && !melee);
+            const targetX = aiming ? 0.0 : this.weaponPose.pos[0];
+            const targetY = aiming ? this.weaponPose.pos[1] + 0.045 : this.weaponPose.pos[1];
+            const targetZ = aiming ? this.weaponPose.pos[2] + 0.06 : this.weaponPose.pos[2];
+            const bobScale = aiming ? 0.22 : 1.0;
             this.root.position.x = THREE.MathUtils.lerp(
                 this.root.position.x,
-                this.weaponPose.pos[0] + bobX + yawDelta * 0.16,
+                targetX + bobX * bobScale + yawDelta * 0.16 * bobScale,
                 alpha
             );
             this.root.position.y = THREE.MathUtils.lerp(
                 this.root.position.y,
-                this.weaponPose.pos[1] + bobY - reloadPulse * 0.045,
+                targetY + bobY * bobScale - reloadPulse * 0.045,
                 alpha
             );
-            this.root.position.z = THREE.MathUtils.lerp(this.root.position.z, this.weaponPose.pos[2], alpha);
+            this.root.position.z = THREE.MathUtils.lerp(this.root.position.z, targetZ, alpha);
             this.actionGroup.position.x = THREE.MathUtils.lerp(this.actionGroup.position.x, 0, alpha);
             this.actionGroup.position.y = THREE.MathUtils.lerp(this.actionGroup.position.y, 0, alpha);
             this.actionGroup.position.z = THREE.MathUtils.lerp(

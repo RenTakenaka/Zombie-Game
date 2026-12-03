@@ -271,7 +271,7 @@ class CombatEffects {
 }
 
 export class CombatSystem {
-    constructor({ scene, camera, inventory, itemRig, audio, hud, vitals, furnitureSystem = null, onTargetsChanged = null }) {
+    constructor({ scene, camera, inventory, itemRig, audio, hud, vitals, furnitureSystem = null, onTargetsChanged = null, onGunshot = null }) {
         this.scene = scene;
         this.camera = camera;
         this.inventory = inventory;
@@ -281,10 +281,12 @@ export class CombatSystem {
         this.vitals = vitals;
         this.furnitureSystem = furnitureSystem;
         this.onTargetsChanged = onTargetsChanged;
+        this.onGunshot = onGunshot;
         this.raycaster = new THREE.Raycaster();
         this.targets = [];
         this.targetMeshes = [];
         this.magazines = new Map();
+        this.suppressedWeapons = new Set();
         this.reserveAmmo = new Map([['pistol', 0], ['rifle', 0], ['precision', 0], ['shells', 0]]);
         this.activeWeaponId = null;
         this.attack = null;
@@ -301,7 +303,7 @@ export class CombatSystem {
         this.feedbackTimer = 0;
         this.emptyNotified = false;
         this.stats = { shots: 0, swings: 0, hits: 0, damage: 0 };
-        this.input = { primaryHeld: false, primaryJustPressed: false, reloadPressed: false, moveSpeedRatio: 0, isSprinting: false };
+        this.input = { primaryHeld: false, primaryJustPressed: false, adsHeld: false, reloadPressed: false, moveSpeedRatio: 0, isSprinting: false };
         this.effects = new CombatEffects(scene);
 
         for (const weaponId of WEAPON_ORDER) {
@@ -334,6 +336,9 @@ export class CombatSystem {
         target.maxHealth = target.maxHealth || target.health;
         target.resetTimer = 0;
         target.flashTimer = 0;
+        target.isEnemy = Boolean(target.isEnemy);
+        target.onDamaged = target.onDamaged || null;
+        target.onKilled = target.onKilled || null;
         target.meshes.forEach((mesh) => {
             mesh.userData.combatTarget = target;
             this.targetMeshes.push(mesh);
@@ -402,6 +407,14 @@ export class CombatSystem {
             healthMaterial: healthFill.material,
             resetPosition: root.position.clone()
         });
+    }
+
+    suppressActiveWeapon() {
+        const config = WEAPON_CONFIGS[this.activeWeaponId];
+        if (!config || config.category !== 'firearm') return null;
+        if (this.suppressedWeapons.has(config.id)) return { already: true, name: config.name };
+        this.suppressedWeapons.add(config.id);
+        return { already: false, name: config.name };
     }
 
     setEquippedWeapon(weaponId) {
@@ -536,10 +549,15 @@ export class CombatSystem {
         this.hitMarkerTimer = 0.12;
         this.lastHitLethal = target.health <= 0;
         this._setFeedback(`${critical ? 'CRITICAL HIT' : 'HIT'} · ${amount} damage`, `${Math.ceil(target.health)} HP`);
+        if (target.onDamaged) target.onDamaged(amount, critical);
         if (target.health <= 0) {
-            target.root.visible = false;
-            target.resetTimer = 3.5;
-            this.hud.pushToast(`${target.name} down · respawning`, '#fb7185');
+            if (target.onKilled) {
+                target.onKilled();
+            } else {
+                target.root.visible = false;
+                target.resetTimer = 3.5;
+                this.hud.pushToast(`${target.name} down · respawning`, '#fb7185');
+            }
         }
         if (this.onTargetsChanged) this.onTargetsChanged();
         return amount;
@@ -636,11 +654,15 @@ export class CombatSystem {
         const forward = this.camera.getWorldDirection(new THREE.Vector3()).normalize();
         const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion).normalize();
         const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion).normalize();
-        const spread = THREE.MathUtils.degToRad(config.baseSpreadDeg + shotBloom + this.input.moveSpeedRatio * 1.1);
+        const isAiming = Boolean(this.input.adsHeld && !this.isReloading);
+        const adsSpreadMult = isAiming ? 0.35 : 1.0;
+        const spread = THREE.MathUtils.degToRad((config.baseSpreadDeg + shotBloom + this.input.moveSpeedRatio * 1.1) * adsSpreadMult);
         const muzzle = this.itemRig.getCombatMuzzleWorldPosition(new THREE.Vector3());
         this.effects.spawnMuzzle(muzzle, this.camera.quaternion);
         if (config.ejectShell) this.effects.spawnCasing(muzzle, this.camera.quaternion);
-        this.audio.playGunshot(config.id);
+        const suppressed = this.suppressedWeapons.has(config.id);
+        this.audio.playGunshot(suppressed ? 'pistol' : config.id);
+        if (this.onGunshot) this.onGunshot(origin, config, suppressed ? 14 : 34);
 
         let totalDamage = 0;
         let hitCount = 0;
@@ -689,6 +711,15 @@ export class CombatSystem {
         }
     }
 
+    unregisterTarget(id) {
+        const idx = this.targets.findIndex((entry) => entry.id === id);
+        if (idx === -1) return false;
+        const [removed] = this.targets.splice(idx, 1);
+        this.targetMeshes = this.targetMeshes.filter((mesh) => mesh.userData.combatTarget !== removed);
+        if (this.onTargetsChanged) this.onTargetsChanged();
+        return true;
+    }
+
     resetTarget(id) {
         const target = this.targets.find((entry) => entry.id === id);
         if (!target) return false;
@@ -710,12 +741,16 @@ export class CombatSystem {
     }
 
     getViewmodelAnimation() {
+        const config = WEAPON_CONFIGS[this.activeWeaponId];
+        const isAiming = Boolean(config && config.category === 'firearm' && this.input.adsHeld && !this.isReloading);
         return {
             attack: this.attack ? { phase: this.attack.phase, progress: this.attack.progress, direction: this.attack.direction } : null,
             reloading: this.isReloading,
             reloadProgress: this.reloadProgress,
             recoil: this.recoil,
-            cycleAction: WEAPON_CONFIGS[this.activeWeaponId]?.cycleAction || null,
+            isAiming,
+            adsFovOffset: isAiming ? (config.id === 'sniper_rifle' ? -36 : -14) : 0,
+            cycleAction: config?.cycleAction || null,
             cycleProgress: this.cycleTimer > 0 ? Math.sin((1 - this.cycleTimer / 0.24) * Math.PI) : 0
         };
     }

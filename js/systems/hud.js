@@ -16,6 +16,12 @@ class HUDController {
                 this.selectedSlotIdx = null;
                 this.activeContainer = null;
                 this.dragSource = null;
+                this.damageFlashTimer = 0;
+                this.damageSide = 'all';
+                this._gameOverOverlay = null;
+                this._victoryOverlay = null;
+                this._objectiveBanner = null;
+                this.onRespawn = null;
 
                 this.el = {
                     vignette: document.getElementById('vignette-overlay'),
@@ -275,6 +281,90 @@ class HUDController {
                 this.el.tabContentInv.classList.toggle('hidden', tab !== 'inventory');
                 this.el.tabContentLoot.classList.toggle('hidden', tab !== 'loottables');
                 this.el.tabContentTuner.classList.toggle('hidden', tab !== 'tuner');
+            }
+
+            setObjective(text, accent = '#fbbf24') {
+                if (!this._objectiveBanner) {
+                    const el = document.createElement('div');
+                    el.id = 'hud-objective-banner';
+                    el.style.cssText = 'position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:25;background:rgba(15,23,42,0.78);border:1px solid rgba(148,163,184,0.28);border-radius:999px;padding:5px 14px;font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:700;letter-spacing:0.08em;pointer-events:none;backdrop-filter:blur(4px);';
+                    document.body.appendChild(el);
+                    this._objectiveBanner = el;
+                }
+                this._objectiveBanner.textContent = text;
+                this._objectiveBanner.style.color = accent;
+            }
+
+            triggerDamageFlash(attackerPos = null, playerPos = null, playerYaw = 0) {
+                this.damageFlashTimer = 0.45;
+                this.damageSide = 'all';
+                if (attackerPos && playerPos) {
+                    const dx = attackerPos.x - playerPos.x;
+                    const dz = attackerPos.z - playerPos.z;
+                    const angleToEnemy = Math.atan2(-dx, -dz);
+                    let rel = angleToEnemy - playerYaw;
+                    while (rel > Math.PI) rel -= Math.PI * 2;
+                    while (rel < -Math.PI) rel += Math.PI * 2;
+                    if (rel > 0.45 && rel < 2.5) this.damageSide = 'left';
+                    else if (rel < -0.45 && rel > -2.5) this.damageSide = 'right';
+                    else if (Math.abs(rel) >= 2.5) this.damageSide = 'bottom';
+                    else this.damageSide = 'top';
+                }
+            }
+
+            showExtractionVictory({ kills = 0, shots = 0, damage = 0 }, onContinue) {
+                if (!this._victoryOverlay) {
+                    const div = document.createElement('div');
+                    div.id = 'victory-overlay';
+                    div.style.cssText = 'position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,0.86);backdrop-filter:blur(6px);color:#f8fafc;font-family:Inter,sans-serif;';
+                    div.innerHTML = `
+                        <div style="max-width:440px;width:90%;background:#0f172a;border:1px solid rgba(52,211,153,0.5);border-radius:14px;padding:28px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.6);">
+                            <div style="font-size:12px;letter-spacing:0.18em;color:#34d399;font-weight:700;margin-bottom:6px;">EXTRACTION COMPLETE</div>
+                            <h2 style="font-size:28px;font-weight:800;margin:0 0 12px;">COMPOUND SURVIVED</h2>
+                            <p id="vic-stats" style="font-size:14px;color:#cbd5e1;margin:0 0 22px;line-height:1.6;"></p>
+                            <button id="btn-vic-continue" style="width:100%;padding:12px 18px;border-radius:8px;border:none;background:#10b981;color:#022c22;font-weight:800;font-size:14px;cursor:pointer;letter-spacing:0.06em;">CONTINUE ENDLESS MODE</button>
+                        </div>
+                    `;
+                    document.body.appendChild(div);
+                    div.querySelector('#btn-vic-continue').addEventListener('click', () => {
+                        div.style.display = 'none';
+                        if (onContinue) onContinue();
+                    });
+                    this._victoryOverlay = div;
+                }
+                this._victoryOverlay.querySelector('#vic-stats').textContent =
+                    `Holdout Complete · ${kills} Zombies Eliminated · ${shots} Shots Fired · ${damage} Damage Dealt`;
+                this._victoryOverlay.style.display = 'flex';
+            }
+
+            showGameOver({ kills = 0, shots = 0, damage = 0, wave = 1 }, onRespawn) {
+                this.onRespawn = onRespawn;
+                if (!this._gameOverOverlay) {
+                    const div = document.createElement('div');
+                    div.id = 'game-over-overlay';
+                    div.style.cssText = 'position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,0.86);backdrop-filter:blur(6px);color:#f8fafc;font-family:Inter,sans-serif;';
+                    div.innerHTML = `
+                        <div style="max-width:420px;width:90%;background:#0f172a;border:1px solid rgba(244,63,94,0.45);border-radius:14px;padding:28px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.6);">
+                            <div style="font-size:12px;letter-spacing:0.18em;color:#fb7185;font-weight:700;margin-bottom:6px;">CRITICAL FAILURE</div>
+                            <h2 style="font-size:28px;font-weight:800;margin:0 0 12px;">YOU DIED</h2>
+                            <p id="go-stats" style="font-size:14px;color:#cbd5e1;margin:0 0 22px;line-height:1.6;"></p>
+                            <button id="btn-respawn" style="width:100%;padding:12px 18px;border-radius:8px;border:none;background:#e11d48;color:#fff;font-weight:700;font-size:14px;cursor:pointer;letter-spacing:0.06em;">RESPAWN AT COMPOUND</button>
+                        </div>
+                    `;
+                    document.body.appendChild(div);
+                    div.querySelector('#btn-respawn').addEventListener('click', () => {
+                        this.hideGameOver();
+                        if (this.onRespawn) this.onRespawn();
+                    });
+                    this._gameOverOverlay = div;
+                }
+                this._gameOverOverlay.querySelector('#go-stats').textContent =
+                    `Wave ${wave} · ${kills} Zombies Eliminated · ${shots} Shots Fired · ${damage} Damage Dealt`;
+                this._gameOverOverlay.style.display = 'flex';
+            }
+
+            hideGameOver() {
+                if (this._gameOverOverlay) this._gameOverOverlay.style.display = 'none';
             }
 
             hidePauseOverlay() {
@@ -844,8 +934,22 @@ class HUDController {
                 const speedRatio = Math.min(1, speed / Config.SPRINT_SPEED);
                 const ringScale = 1 + speedRatio * 0.45;
                 this.el.reticleRing.style.transform = `scale(${ringScale.toFixed(3)})`;
-                const vigAlpha = 0.22 + speedRatio * 0.18 + (vitals.health < 35 ? 0.16 : 0);
+                if (this.damageFlashTimer > 0) this.damageFlashTimer = Math.max(0, this.damageFlashTimer - 0.016);
+                const vigAlpha = Math.min(0.92, 0.22 + speedRatio * 0.18 + (vitals.health < 35 ? 0.16 : 0) + this.damageFlashTimer * 0.85);
                 this.el.vignette.style.setProperty('--vignette-alpha', vigAlpha.toFixed(2));
+                if (this.damageFlashTimer > 0) {
+                    const alpha = (this.damageFlashTimer * 0.95).toFixed(2);
+                    const offsets = {
+                        left: '42px 0 90px -20px',
+                        right: '-42px 0 90px -20px',
+                        top: '0 42px 90px -20px',
+                        bottom: '0 -42px 90px -20px',
+                        all: '0 0 120px 0'
+                    };
+                    this.el.vignette.style.boxShadow = `inset ${offsets[this.damageSide] || offsets.all} rgba(225, 29, 72, ${alpha})`;
+                } else {
+                    this.el.vignette.style.boxShadow = '';
+                }
             }
         }
 

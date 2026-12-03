@@ -13,6 +13,7 @@ class InputController {
                 this.lastPointer = { x: 0, y: 0 };
                 this.primaryHeld = false;
                 this.primaryJustPressed = false;
+                this.secondaryHeld = false;
                 this.reloadJustPressed = false;
 
                 this.touchMove = { x: 0, y: 0 };
@@ -60,6 +61,8 @@ class InputController {
                         this.primaryHeld = true;
                         this.primaryJustPressed = true;
                         if (this.callbacks.onPrimaryAction) this.callbacks.onPrimaryAction();
+                    } else if (e.button === 2) {
+                        this.secondaryHeld = true;
                     }
                 });
 
@@ -67,6 +70,7 @@ class InputController {
                 window.addEventListener('mouseup', (e) => {
                     this.isDragging = false;
                     if (e.button === 0) this.primaryHeld = false;
+                    if (e.button === 2) this.secondaryHeld = false;
                 });
 
                 window.addEventListener('mousemove', (e) => {
@@ -138,6 +142,8 @@ class InputController {
                         this.reloadJustPressed = true;
                     } else if (code === 'KeyM' && this.callbacks.onToggleMute) {
                         this.callbacks.onToggleMute();
+                    } else if (code === 'KeyB' && this.callbacks.onBuildBarricade) {
+                        this.callbacks.onBuildBarricade();
                     }
                 });
 
@@ -282,6 +288,7 @@ class InputController {
                 const state = {
                     primaryHeld: this.primaryHeld,
                     primaryJustPressed: this.primaryJustPressed,
+                    adsHeld: this.secondaryHeld,
                     reloadPressed: this.reloadJustPressed
                 };
                 this.primaryJustPressed = false;

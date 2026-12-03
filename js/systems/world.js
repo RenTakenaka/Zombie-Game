@@ -4,6 +4,7 @@ class FlatWorld {
             constructor(scene) {
                 this.scene = scene;
                 this.sunLight = null;
+                this.wallColliders = [];
                 this._buildTerrain();
                 this._buildTestingGroundsCompound();
             }
@@ -166,6 +167,44 @@ class FlatWorld {
                 );
                 signBoard.position.set(cx, 3.45, entranceZ);
                 this.scene.add(signBoard);
+
+                // Compound Perimeter Walls with 4 Gateways (N/S/E/W)
+                const wallMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85, metalness: 0.25 });
+                const trimMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6, metalness: 0.3 });
+                const wallH = 3.2;
+                const wallT = 0.5;
+                const halfSpan = size * 0.5;
+                const gateHalf = 3.2;
+                const segLen = halfSpan - gateHalf;
+
+                const addWall = (wx, wz, w, d) => {
+                    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, d), wallMat);
+                    mesh.position.set(wx, wallH * 0.5, wz);
+                    mesh.castShadow = true;
+                    mesh.receiveShadow = true;
+                    const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.14, d + 0.04), trimMat);
+                    cap.position.set(wx, wallH + 0.07, wz);
+                    this.scene.add(mesh, cap);
+                    this.wallColliders.push({
+                        minX: wx - w * 0.5,
+                        maxX: wx + w * 0.5,
+                        minZ: wz - d * 0.5,
+                        maxZ: wz + d * 0.5,
+                        topY: wallH
+                    });
+                };
+
+                // North & South walls
+                const offset = gateHalf + segLen * 0.5;
+                addWall(cx - offset, cz - halfSpan, segLen, wallT);
+                addWall(cx + offset, cz - halfSpan, segLen, wallT);
+                addWall(cx - offset, cz + halfSpan, segLen, wallT);
+                addWall(cx + offset, cz + halfSpan, segLen, wallT);
+                // East & West walls
+                addWall(cx - halfSpan, cz - offset, wallT, segLen);
+                addWall(cx - halfSpan, cz + offset, wallT, segLen);
+                addWall(cx + halfSpan, cz - offset, wallT, segLen);
+                addWall(cx + halfSpan, cz + offset, wallT, segLen);
             }
 
             update(playerPos) {

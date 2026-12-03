@@ -1,11 +1,24 @@
 import { Config } from '../core/config.js';
 class SurvivalVitals {
             constructor() {
+                this.reset();
+            }
+
+            reset() {
                 this.health = Config.MAX_HEALTH;
                 this.stamina = Config.MAX_STAMINA;
                 this.hunger = 85;
                 this.thirst = 80;
                 this._exhaustedLock = false;
+                this.isDead = false;
+            }
+
+            takeDamage(amount) {
+                if (this.isDead || amount <= 0) return 0;
+                const applied = Math.min(this.health, amount);
+                this.health = Math.max(0, this.health - applied);
+                if (this.health <= 0) this.isDead = true;
+                return applied;
             }
 
             canSprint() {
@@ -31,7 +44,7 @@ class SurvivalVitals {
                 this.thirst = Math.max(0, this.thirst - Config.THIRST_DRAIN_PER_SEC * dt);
 
                 if (this.hunger <= 0 || this.thirst <= 0) {
-                    this.health = Math.max(10, this.health - Config.STARVATION_HP_DRAIN * dt);
+                    this.takeDamage(Config.STARVATION_HP_DRAIN * dt);
                 }
             }
 

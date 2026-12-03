@@ -58,7 +58,7 @@ class Spring1D {
                 this.rollSpring.impulse((Math.random() > 0.5 ? 1 : -1) * 0.55 * intensity);
             }
 
-            update(dt, { speed, moveInput, isGrounded, isCrouching, isSprinting, yawDelta }, onFootstepCallback) {
+            update(dt, { speed, moveInput, isGrounded, isCrouching, isSprinting, yawDelta, adsFovOffset = 0 }, onFootstepCallback) {
                 const targetEye = isCrouching ? Config.CROUCHING_EYE_HEIGHT : Config.STANDING_EYE_HEIGHT;
                 this.eyeHeightSpring.target = targetEye;
                 const eyeHeight = this.eyeHeightSpring.step(dt);
@@ -107,7 +107,7 @@ class Spring1D {
                 // Dynamic FOV kick
                 const sprintBoost = isSprinting ? Config.SPRINT_FOV_BOOST * this.tuner.fovIntensity : 0;
                 const crouchOffset = isCrouching ? Config.CROUCH_FOV_OFFSET * this.tuner.fovIntensity : 0;
-                this.fovSpring.target = Config.BASE_FOV + sprintBoost + crouchOffset;
+                this.fovSpring.target = Config.BASE_FOV + sprintBoost + crouchOffset + adsFovOffset;
                 const currentFov = this.fovSpring.step(dt);
                 if (Math.abs(this.camera.fov - currentFov) > 0.02) {
                     this.camera.fov = currentFov;

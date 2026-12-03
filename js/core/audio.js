@@ -331,6 +331,62 @@ class ProceduralAudioEngine {
                 });
             }
 
+            playHurtSound() {
+                if (!this.ctx || this.isMuted) return;
+                this._playTone({ type: 'sawtooth', startFreq: 165, endFreq: 58, duration: 0.22, gain: 0.34 });
+            }
+
+            updateListener(position, forward, up) {
+                if (!this.ctx || !this.ctx.listener) return;
+                const l = this.ctx.listener;
+                if (l.positionX) {
+                    l.positionX.value = position.x;
+                    l.positionY.value = position.y;
+                    l.positionZ.value = position.z;
+                    l.forwardX.value = forward.x;
+                    l.forwardY.value = forward.y;
+                    l.forwardZ.value = forward.z;
+                    l.upX.value = up.x;
+                    l.upY.value = up.y;
+                    l.upZ.value = up.z;
+                }
+            }
+
+            playZombieGroan(pitchScale = 1.0, sourcePos = null) {
+                if (!this.ctx || this.isMuted) return;
+                if (sourcePos && this.ctx.createPanner) {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    const panner = this.ctx.createPanner();
+                    panner.panningModel = 'HRTF';
+                    panner.distanceModel = 'inverse';
+                    panner.refDistance = 3;
+                    panner.maxDistance = 38;
+                    panner.positionX.value = sourcePos.x;
+                    panner.positionY.value = sourcePos.y + 1.4;
+                    panner.positionZ.value = sourcePos.z;
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(105 * pitchScale, now);
+                    osc.frequency.exponentialRampToValueAtTime(65 * pitchScale, now + 0.45);
+                    gain.gain.setValueAtTime(0.24, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+                    osc.connect(gain);
+                    gain.connect(panner);
+                    panner.connect(this.masterGain);
+                    osc.start(now);
+                    osc.stop(now + 0.47);
+                    return;
+                }
+                this._playTone({
+                    type: 'sawtooth',
+                    startFreq: 105 * pitchScale,
+                    endFreq: 68 * pitchScale,
+                    duration: 0.42,
+                    gain: 0.14
+                });
+            }
+
             updateContinuous(dt, { speed, stamina }) {
                 if (!this.ctx || !this.windGain || !this.windFilter || this.isMuted) return;
                 const now = this.ctx.currentTime;

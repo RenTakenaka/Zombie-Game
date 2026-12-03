@@ -8,7 +8,7 @@ import { FirstPersonCameraRig } from './systems/camera.js';
 import { FlatWorld } from './systems/world.js';
 import { DistanceCullingManager } from './systems/culling.js';
 import { FurnitureSystem } from './systems/furniture.js';
-import { LocationLootManager } from './systems/loot.js';
+import { LocationLootManager } from './systems/loot.js?map-loading=1';
 import { InputController, PlayerController } from './systems/player.js';
 import { SurvivalVitals } from './systems/vitals.js';
 import { FirstPersonItemRig } from './systems/viewmodel.js';
@@ -16,6 +16,8 @@ import { CombatSystem } from './systems/combat.js';
 import { HUDController } from './systems/hud.js?combat-hud=1';
 import { EnvironmentSystem } from './systems/environment.js';
 import { DevelopmentMenu } from './systems/dev-menu.js';
+import { ZombieSystem } from './systems/zombies.js';
+import { MapLoader } from './systems/map-loader.js';
 class SurvivalEngine {
             constructor() {
                 this.canvas = document.getElementById('game-canvas');
@@ -56,6 +58,7 @@ class SurvivalEngine {
                 this.cameraRig = new FirstPersonCameraRig(this.camera, this.tuner);
                 this.cullingManager = new DistanceCullingManager(this.tuner);
                 this.furnitureSystem = new FurnitureSystem(this.scene, this.assetRegistry);
+                this.furnitureSystem.aabbColliders.push(...this.world.wallColliders);
                 this.lootManager = new LocationLootManager(
                     this.scene,
                     this.camera,
@@ -105,7 +108,8 @@ class SurvivalEngine {
                     onToggleMute: () => {
                         const muted = this.audio.toggleMute();
                         if (this.hud) this.hud.updateMuteState(muted);
-                    }
+                    },
+                    onBuildBarricade: () => this._buildBarricadeAction()
                 });
 
                 this.hud = new HUDController({
@@ -135,8 +139,35 @@ class SurvivalEngine {
                     audio: this.audio,
                     hud: this.hud,
                     vitals: this.vitals,
-                    furnitureSystem: this.furnitureSystem
+                    furnitureSystem: this.furnitureSystem,
+                    onGunshot: (origin, _config, radius = 34) => {
+                        if (this.zombies) this.zombies.alertNearby(origin, radius);
+                    }
                 });
+
+                this.zombies = new ZombieSystem({
+                    scene: this.scene,
+                    combat: this.combat,
+                    vitals: this.vitals,
+                    audio: this.audio,
+                    hud: this.hud,
+                    furnitureSystem: this.furnitureSystem,
+                    environment: this.environment,
+                    assetRegistry: this.assetRegistry
+                });
+
+                this.mapLoader = new MapLoader({
+                    furnitureSystem: this.furnitureSystem,
+                    lootManager: this.lootManager,
+                    zombieSystem: this.zombies,
+                    player: this.player,
+                    hud: this.hud
+                });
+
+                this._deathHandled = false;
+                this.extractionState = 'power_generator';
+                this.extractionTimer = 0;
+                this.hud.setObjective('OBJECTIVE: POWER THE DIESEL GENERATOR [E]', '#fbbf24');
 
                 this._devSpawnIndex = 0;
                 this.devMenu = new DevelopmentMenu({
@@ -147,6 +178,11 @@ class SurvivalEngine {
                     onRerollLoot: () => this.rerollTestingGroundsLoot(),
                     onSpawnItem: (itemId, quantity) => this._spawnDevItem(itemId, quantity),
                     onGiveItem: (itemId, quantity) => this._giveDevItem(itemId, quantity),
+                    onSpawnWave: () => this.zombies && this.zombies.spawnWave(),
+                    onClearZombies: () => this.zombies && this.zombies.clearAll(),
+                    onLoadMapJson: (jsonText) => {
+                        if (this.mapLoader) this.mapLoader.loadFromJson(jsonText);
+                    },
                     onStateChange: (isOpen) => {
                         if (isOpen) {
                             this.input.exitLock();
@@ -372,8 +408,16 @@ class SurvivalEngine {
                         vitals: this.vitals,
                         audio: this.audio,
                         lootManager: this.lootManager,
-                        playerPos: this.player.position
+                        playerPos: this.player.position,
+                        combat: this.combat,
+                        itemRig: this.itemRig,
+                        inventory: this.inventory,
+                        onStartExtraction: () => this._startExtractionHoldout()
                     });
+                    if (furn.type === 'generator' && this.extractionState === 'power_generator' && this.furnitureSystem.generatorPowered) {
+                        this.extractionState = 'call_extraction';
+                        this.hud.setObjective('OBJECTIVE: ACTIVATE RADIO CONSOLE FOR EXTRACTION [E]', '#38bdf8');
+                    }
                     if (result) {
                         this.hud.pushToast(result.message, result.color);
                     }
@@ -465,6 +509,51 @@ class SurvivalEngine {
                 this.hud.pushToast(`Dropped ${ITEM_DB[itemId].name}${removed > 1 ? ` (x${removed})` : ''}`, '#fbbf24');
             }
 
+            _startExtractionHoldout() {
+                if (this.extractionState === 'holdout' || this.extractionState === 'extracted') return;
+                this.extractionState = 'holdout';
+                this.extractionTimer = 45;
+                this.environment.forceRain = true;
+                if (this.zombies) {
+                    this.zombies.holdoutMode = true;
+                    this.zombies.spawnWave(Math.max(3, this.zombies.wave + 1));
+                }
+                this.hud.setObjective('EXTRACTION HOLDOUT: 45s REMAINING', '#fb7185');
+            }
+
+            _buildBarricadeAction() {
+                const idx = this.inventory.slots.findIndex((s) => s && s.itemId === 'polymer_plate');
+                if (idx === -1) {
+                    this.hud.pushToast('Need Composite Test Plate (polymer_plate) to place Barricade [B]', '#94a3b8');
+                    return;
+                }
+                this.inventory.removeFromSlot(idx, 1);
+                const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+                forward.y = 0;
+                if (forward.lengthSq() > 0.001) forward.normalize();
+                else forward.set(0, 0, -1);
+                const pos = this.player.position.clone().addScaledVector(forward, 2.0);
+                this.furnitureSystem.spawnFurniture({
+                    type: 'sandbag_wall',
+                    x: pos.x,
+                    z: pos.z,
+                    rotationY: this.input.yaw,
+                    zoneId: 'zone_testing_grounds'
+                });
+                this.audio.playFurnitureInteract('wood', true);
+                this.hud.pushToast('Deployed Sandbag Barricade (-1 Composite Test Plate)', '#34d399');
+            }
+
+            _respawnPlayer() {
+                this._deathHandled = false;
+                this.vitals.reset();
+                this.player.position.set(Config.PLAYER_SPAWN.x, Config.PLAYER_SPAWN.y, Config.PLAYER_SPAWN.z);
+                this.player.velocity.set(0, 0, 0);
+                if (this.zombies) this.zombies.reset();
+                this.hud.pushToast('Respawned at Compound · Wave 1 active', '#34d399');
+                this.input.requestLock();
+            }
+
             start() {
                 this.assetRegistry.ready.catch((error) => {
                     this.assetRegistry.onError('Asset manifest could not be loaded; custom assets are unavailable.', error);
@@ -497,19 +586,59 @@ class SurvivalEngine {
                     }
                     : this.input.getMovementState();
 
+                if (this.vitals.isDead) {
+                    if (!this._deathHandled) {
+                        this._deathHandled = true;
+                        this.input.exitLock();
+                        this.hud.hidePauseOverlay();
+                        this.hud.showGameOver({
+                            kills: this.zombies ? this.zombies.kills : 0,
+                            shots: this.combat.stats.shots,
+                            damage: this.combat.stats.damage,
+                            wave: this.zombies ? this.zombies.wave : 1
+                        }, () => this._respawnPlayer());
+                    }
+                    this.renderer.render(this.scene, this.camera);
+                    return;
+                }
+
+                const combatAnim = this.combat.getViewmodelAnimation();
+                inputState.adsFovOffset = combatAnim.adsFovOffset || 0;
                 const moveMetrics = this.player.update(dt, inputState, this.vitals);
                 const overlayOpen = this.hud.isModalOpen || (this.devMenu && this.devMenu.isOpen);
                 if (overlayOpen) this.input.consumeCombatInput();
                 this.combat.setInputState(overlayOpen
-                    ? { primaryHeld: false, primaryJustPressed: false, reloadPressed: false, moveSpeedRatio: 0, isSprinting: false }
+                    ? { primaryHeld: false, primaryJustPressed: false, adsHeld: false, reloadPressed: false, moveSpeedRatio: 0, isSprinting: false }
                     : {
                         ...this.input.consumeCombatInput(),
                         moveSpeedRatio: moveMetrics.speed / Config.SPRINT_SPEED,
                         isSprinting: moveMetrics.isSprinting
                     });
                 this.combat.update(dt);
+                if (this.zombies) this.zombies.update(dt, this.player.position, this.camera.position, this.input.yaw);
                 this.vitals.update(dt, moveMetrics.isSprinting, moveMetrics.speed);
+                const camFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+                const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+                this.audio.updateListener(this.camera.position, camFwd, camUp);
                 this.audio.updateContinuous(dt, { speed: moveMetrics.speed, stamina: this.vitals.stamina });
+
+                if (this.extractionState === 'holdout') {
+                    this.extractionTimer = Math.max(0, this.extractionTimer - dt);
+                    this.hud.setObjective(`EXTRACTION HOLDOUT: ${Math.ceil(this.extractionTimer)}s REMAINING`, '#fb7185');
+                    if (this.extractionTimer <= 0) {
+                        this.extractionState = 'extracted';
+                        this.environment.forceRain = false;
+                        if (this.zombies) this.zombies.holdoutMode = false;
+                        this.hud.setObjective('EXTRACTION COMPLETE · ENDLESS SURVIVAL', '#34d399');
+                        this.input.exitLock();
+                        this.hud.hidePauseOverlay();
+                        this.hud.showExtractionVictory({
+                            kills: this.zombies ? this.zombies.kills : 0,
+                            shots: this.combat.stats.shots,
+                            damage: this.combat.stats.damage
+                        }, () => this.input.requestLock());
+                    }
+                }
                 this.world.update(this.player.position);
                 this.environment.update(dt, this.player.position);
 

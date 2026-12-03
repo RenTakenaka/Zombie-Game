@@ -1,7 +1,7 @@
 import { ITEM_DB } from '../data/items.js';
 
 export class DevelopmentMenu {
-    constructor({ lootManager, furnitureSystem, environment, assetRegistry, onRerollLoot, onSpawnItem, onGiveItem, onStateChange }) {
+    constructor({ lootManager, furnitureSystem, environment, assetRegistry, onRerollLoot, onSpawnItem, onGiveItem, onSpawnWave, onClearZombies, onLoadMapJson, onStateChange }) {
         this.lootManager = lootManager;
         this.furnitureSystem = furnitureSystem;
         this.environment = environment;
@@ -9,6 +9,9 @@ export class DevelopmentMenu {
         this.onRerollLoot = onRerollLoot;
         this.onSpawnItem = onSpawnItem;
         this.onGiveItem = onGiveItem;
+        this.onSpawnWave = onSpawnWave;
+        this.onClearZombies = onClearZombies;
+        this.onLoadMapJson = onLoadMapJson;
         this.onStateChange = onStateChange;
         this.isOpen = false;
 
@@ -39,10 +42,45 @@ export class DevelopmentMenu {
         };
 
         this.textureEntries = [];
+        this._injectSurvivalTools();
         this._populateItems();
         this._bindEvents();
         this._loadTextures();
         this.refreshStatus();
+    }
+
+    _injectSurvivalTools() {
+        if (!this.el.toolsPanel) return;
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'margin-top:14px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.2);display:flex;flex-wrap:wrap;gap:8px;';
+        wrap.innerHTML = `
+            <button id="btn-dev-spawn-wave" style="padding:7px 12px;border-radius:6px;border:1px solid rgba(251,113,133,0.45);background:rgba(225,29,72,0.18);color:#fda4af;font-size:12px;font-weight:600;cursor:pointer;">Spawn Zombie Wave</button>
+            <button id="btn-dev-clear-zombies" style="padding:7px 12px;border-radius:6px;border:1px solid rgba(148,163,184,0.3);background:rgba(30,41,59,0.7);color:#cbd5e1;font-size:12px;font-weight:600;cursor:pointer;">Clear Zombies</button>
+            <button id="btn-dev-load-map" style="padding:7px 12px;border-radius:6px;border:1px solid rgba(56,189,248,0.45);background:rgba(14,165,233,0.18);color:#7dd3fc;font-size:12px;font-weight:600;cursor:pointer;">Load Map JSON</button>
+            <input id="input-dev-map-file" type="file" accept=".json" style="display:none;" />
+        `;
+        this.el.toolsPanel.appendChild(wrap);
+        wrap.querySelector('#btn-dev-spawn-wave').addEventListener('click', () => {
+            if (this.onSpawnWave) this.onSpawnWave();
+        });
+        wrap.querySelector('#btn-dev-clear-zombies').addEventListener('click', () => {
+            if (this.onClearZombies) this.onClearZombies();
+        });
+        const fileInput = wrap.querySelector('#input-dev-map-file');
+        wrap.querySelector('#btn-dev-load-map').addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file || !this.onLoadMapJson) return;
+            try {
+                const text = await file.text();
+                this.onLoadMapJson(text);
+                this.close();
+            } catch (err) {
+                console.error('Failed to load map JSON:', err);
+            } finally {
+                fileInput.value = '';
+            }
+        });
     }
 
     _populateItems() {

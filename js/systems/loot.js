@@ -275,6 +275,13 @@ class LocationLootManager {
                 return count;
             }
 
+            clearWorldPickups() {
+                for (const pickup of [...this.pickups]) {
+                    this.removePickup(pickup);
+                }
+                this.targetedPickup = null;
+            }
+
             removePickup(pickup) {
                 const idx = this.pickups.indexOf(pickup);
                 if (idx !== -1) {
