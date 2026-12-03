@@ -1,0 +1,23 @@
+{
+  "models": {
+    "player": {},
+    "weapons": {},
+    "furniture": {},
+    "enemies": {},
+    "loot": {},
+    "props": {},
+    "environment": {}
+  },
+  "textures": [],
+  "sounds": {
+    "player": {},
+    "weapons": {},
+    "enemies": {},
+    "furniture": {},
+    "props": {},
+    "loot": {},
+    "ui": {},
+    "ambience": {},
+    "environment": {}
+  }
+}

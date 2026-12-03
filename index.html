@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Survival Engine // Location Loot System & Testing Grounds</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/styles.css">
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body class="relative text-slate-100">
+
+    <header id="workbench-bar" aria-label="Survival Workbench menu">
+        <div class="workbench-brand">
+            <span class="workbench-mark">ZS</span>
+            <span>SURVIVAL WORKBENCH</span>
+        </div>
+        <nav class="workbench-nav" aria-label="Workbench features">
+            <button id="nav-game" type="button" aria-pressed="true">GAME</button>
+            <button id="nav-asset-builder" type="button" aria-pressed="false">MODEL BUILDER</button>
+            <button id="nav-map-builder" type="button" aria-pressed="false">MAP BUILDER</button>
+            <button id="nav-combat-lab" type="button" aria-pressed="false">COMBAT LAB</button>
+            <button id="nav-asset-foundry" type="button" aria-pressed="false">ASSET FOUNDRY</button>
+        </nav>
+        <div class="workbench-output">
+            <span id="workbench-output-location" title="Generated model, project, and map exports">OUTPUT: SELECT PROJECT FOLDER</span>
+            <button id="btn-project-folder" type="button" title="Choose the project root for direct editor exports">CHOOSE FOLDER</button>
+        </div>
+    </header>
+
+    <div id="workbench-loading" role="status" aria-live="polite">
+        <div class="workbench-spinner" aria-hidden="true"></div>
+        <strong>INITIALIZING SURVIVAL WORKBENCH</strong>
+        <span id="workbench-loading-message">Loading the game engine and editor tools…</span>
+    </div>
+
+    <div id="game-workspace">
+    <!-- =======================================================================
+         [HTML-A] VIEWPORT, WEBGL CANVAS & DYNAMIC PERIPHERAL VIGNETTE
+         ======================================================================= -->
+    <canvas id="game-canvas"></canvas>
+    <div id="vignette-overlay" class="pointer-events-none fixed inset-0 z-10" style="--vignette-alpha: 0.22;"></div>
+
+    <!-- =======================================================================
+         [HTML-B] GAMEPLAY HUD (Telemetry, Zone Badge, Vitals, Raycast, Hotbar)
+         ======================================================================= -->
+    <div id="hud-layer" class="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-5" style="padding-top: 68px;">
+
+        <!-- Top Bar: Telemetry (Left) | Location Zone Indicator (Center) | Controls & Feed (Right) -->
+        <div class="flex items-start justify-between gap-3">
+            <!-- Top-Left Telemetry Card -->
+            <div class="bg-slate-950/75 backdrop-blur-md border border-slate-700/60 rounded-xl px-3.5 py-2.5 shadow-xl min-w-[205px]">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-1 mb-1.5">
+                    <span class="text-[10px] font-bold tracking-wider uppercase text-emerald-400">1st-Person Telemetry</span>
+                    <span id="hud-fov" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-300 border border-slate-700">75.0°</span>
+                </div>
+                <div class="space-y-0.5 font-mono-tech text-[11px]">
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">POS</span>
+                        <span id="hud-coords" class="text-slate-100">0.0, 0.0, 12.0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">SPD / GAIT</span>
+                        <span class="text-slate-100"><span id="hud-speed">0.0</span> m/s · <span id="hud-state" class="text-amber-400">IDLE</span></span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">CARRY WT</span>
+                        <span id="hud-weight" class="text-slate-200">0.0 / 35.0 kg</span>
+                    </div>
+                    <div class="flex justify-between border-t border-slate-800/80 pt-1 mt-1">
+                        <span class="text-slate-400">VISIBLE ITEMS</span>
+                        <span id="hud-cull-stats" class="text-emerald-400 font-semibold">0 / 0 (CULL: 26m)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Top-Center Location Zone & Loot Profile Indicator -->
+            <div id="zone-banner" class="hidden sm:flex flex-col items-center bg-slate-950/80 backdrop-blur-md border border-slate-700/75 rounded-2xl px-4 py-2 shadow-xl transition-colors duration-200">
+                <div class="flex items-center gap-2">
+                    <span id="zone-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                    <span id="zone-name" class="text-xs font-bold tracking-wider uppercase text-slate-200">OPEN PERIMETER</span>
+                </div>
+                <div class="flex items-center gap-2 mt-0.5 font-mono-tech text-[10px]">
+                    <span class="text-slate-400">LOOT TABLE:</span>
+                    <span id="zone-profile" class="text-slate-300 font-semibold">NONE (NO GROUND SPAWNS)</span>
+                </div>
+            </div>
+
+            <!-- Top-Right Action Buttons & Toast Feed -->
+            <div class="flex flex-col items-end gap-2">
+                <div class="pointer-events-auto flex items-center gap-2">
+                    <button id="btn-dev-menu" title="Open Developer Menu [F3]" class="bg-slate-950/80 hover:bg-slate-900 backdrop-blur-md border border-cyan-500/45 rounded-xl px-3 py-2 text-[11px] font-mono-tech text-cyan-300 flex items-center gap-1.5 shadow-lg transition-colors cursor-pointer">
+                        <span>DEV MENU [F3]</span>
+                    </button>
+
+                    <button id="btn-mute" title="Toggle Procedural Audio [M]" class="bg-slate-950/80 hover:bg-slate-900 backdrop-blur-md border border-slate-700/70 rounded-xl px-3 py-2 text-[11px] font-mono-tech text-slate-200 flex items-center gap-2 shadow-lg transition-colors cursor-pointer">
+                        <span id="mute-indicator" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        <span id="mute-label">AUDIO [M]</span>
+                    </button>
+
+                    <button id="btn-open-inv" title="Open Inventory & Loot Tables [I / Tab]" class="bg-slate-950/80 hover:bg-slate-900 backdrop-blur-md border border-emerald-500/45 rounded-xl px-3.5 py-2 text-[11px] font-mono-tech text-emerald-300 flex items-center gap-2 shadow-lg transition-colors cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                        <span>INVENTORY [I]</span>
+                    </button>
+                </div>
+
+                <div id="input-mode-badge" class="bg-slate-950/65 border border-slate-800/80 rounded-lg px-2.5 py-1 text-[10px] font-mono-tech text-slate-400">
+                    LOOK: CLICK CANVAS FOR POINTER LOCK
+                </div>
+
+                <!-- Corner Notification Feed -->
+                <div id="pickup-feed" class="flex flex-col items-end gap-1.5 mt-1 max-w-xs"></div>
+                <div id="hud-combat-panel" class="hidden w-56 bg-slate-950/85 backdrop-blur-md border border-amber-500/40 rounded-xl px-3 py-2 shadow-xl text-right">
+                    <div class="flex items-center justify-between gap-3">
+                        <span id="hud-combat-type" class="text-[9px] font-mono-tech uppercase tracking-wider text-amber-300">WEAPON</span>
+                        <span id="hud-combat-ammo" class="font-mono-tech text-sm font-bold text-white">--</span>
+                    </div>
+                    <div id="hud-combat-name" class="text-xs font-bold text-slate-100 truncate">Weapon</div>
+                    <div id="hud-combat-feedback" class="text-[10px] font-mono-tech text-slate-400 truncate">LMB attack · R reload</div>
+                    <div id="hud-combat-reload-wrap" class="hidden mt-1.5 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div id="hud-combat-reload-fill" class="h-full bg-amber-400 transition-[width] duration-75" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Screen: Dynamic Reticle + Raycast Loot Pickup & Asset Identification Prompt -->
+        <div class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none flex flex-col items-center justify-center">
+            <div class="relative flex items-center justify-center">
+                <div class="w-1 h-1 rounded-full bg-white shadow-[0_0_4px_rgba(0,0,0,0.95)]"></div>
+                <div id="reticle-ring" class="absolute w-5 h-5 transition-transform duration-75 ease-out" style="transform: scale(1);">
+                    <span class="absolute top-0 left-1/2 -translate-x-1/2 w-[1.5px] h-1.5 bg-white/75"></span>
+                    <span class="absolute bottom-0 left-1/2 -translate-x-1/2 w-[1.5px] h-1.5 bg-white/75"></span>
+                    <span class="absolute left-0 top-1/2 -translate-y-1/2 h-[1.5px] w-1.5 bg-white/75"></span>
+                    <span class="absolute right-0 top-1/2 -translate-y-1/2 h-[1.5px] w-1.5 bg-white/75"></span>
+                </div>
+                <div id="combat-hit-marker" class="combat-hit-marker" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span>
+                </div>
+            </div>
+
+            <!-- World Raycast Pickup & Asset Identification Prompt -->
+            <div id="interact-prompt" class="hidden mt-6 bg-slate-950/90 backdrop-blur-md border border-emerald-400/55 rounded-xl px-3.5 py-2 shadow-2xl flex flex-col items-center gap-1">
+                <div class="flex items-center gap-2">
+                    <kbd id="interact-prompt-key" class="font-mono-tech text-xs font-bold bg-emerald-500 text-slate-950 px-1.5 py-0.5 rounded">E</kbd>
+                    <span id="interact-prompt-text" class="text-xs font-semibold text-slate-100">Take Item</span>
+                </div>
+                <span id="interact-prompt-tag" class="text-[10px] font-mono-tech uppercase tracking-wider text-amber-300">
+                    CATEGORY: TESTING GROUNDS
+                </span>
+            </div>
+        </div>
+
+        <!-- Bottom Bar: Survival Vitals (Left) + 8-Slot Hotbar (Center) + Mobile Touch Controls (Right) -->
+        <div class="flex flex-col md:flex-row items-center md:items-end justify-between w-full gap-3">
+
+            <!-- Bottom-Left: Survival Vitals -->
+            <div class="bg-slate-950/75 backdrop-blur-md border border-slate-700/60 rounded-xl px-3.5 py-2.5 shadow-xl w-full max-w-[250px] space-y-2">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <div class="flex justify-between text-[10px] font-mono-tech mb-0.5">
+                            <span class="text-rose-300 font-semibold">HEALTH</span>
+                            <span id="hud-health-val" class="text-slate-200">100</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="hud-health-bar" class="h-full bg-rose-500 rounded-full transition-all duration-100" style="width: 100%;"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[10px] font-mono-tech mb-0.5">
+                            <span class="text-emerald-300 font-semibold">STAMINA</span>
+                            <span id="hud-stamina-val" class="text-slate-200">100</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="hud-stamina-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-75" style="width: 100%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <div class="flex justify-between text-[10px] font-mono-tech mb-0.5">
+                            <span class="text-amber-300 font-semibold">HUNGER</span>
+                            <span id="hud-hunger-val" class="text-slate-200">85</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="hud-hunger-bar" class="h-full bg-amber-400 rounded-full transition-all duration-150" style="width: 85%;"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[10px] font-mono-tech mb-0.5">
+                            <span class="text-sky-300 font-semibold">THIRST</span>
+                            <span id="hud-thirst-val" class="text-slate-200">80</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="hud-thirst-bar" class="h-full bg-sky-400 rounded-full transition-all duration-150" style="width: 80%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom-Center: Always-Visible 8-Slot Hotbar -->
+            <div class="pointer-events-auto flex flex-col items-center gap-1.5">
+                <div id="hotbar-active-banner" class="bg-slate-950/75 backdrop-blur-md border border-slate-700/60 rounded-lg px-3 py-1 text-[11px] font-mono-tech text-slate-200 flex items-center gap-2 shadow">
+                    <span id="hotbar-active-name" class="text-emerald-400 font-semibold">Unarmed / Empty Slot</span>
+                    <span id="hotbar-active-hint" class="text-slate-400 text-[10px]">[1–8] Switch Slot · [E] Interact</span>
+                </div>
+
+                <div id="hud-hotbar-slots" class="bg-slate-950/80 backdrop-blur-md border border-slate-700/75 rounded-2xl p-1.5 shadow-2xl flex items-center gap-1.5">
+                    <!-- Populated dynamically by HUDController -->
+                </div>
+            </div>
+
+            <!-- Mobile / Touch On-Screen Action Buttons -->
+            <div id="touch-controls" class="pointer-events-auto flex md:hidden items-center gap-1.5">
+                <button id="btn-touch-use" class="w-11 h-11 rounded-xl bg-amber-600/85 border border-amber-400/50 text-[10px] font-bold shadow-lg">USE</button>
+                <button id="btn-touch-interact" class="w-11 h-11 rounded-xl bg-sky-600/85 border border-sky-400/50 text-[10px] font-bold shadow-lg">TAKE</button>
+                <button id="btn-touch-crouch" class="w-11 h-11 rounded-xl bg-slate-900/85 border border-slate-700 text-[10px] font-bold shadow-lg">CRCH</button>
+                <button id="btn-touch-sprint" class="w-11 h-11 rounded-xl bg-slate-900/85 border border-slate-700 text-[10px] font-bold shadow-lg">RUN</button>
+                <button id="btn-touch-jump" class="w-12 h-12 rounded-xl bg-emerald-600/85 border border-emerald-400/50 text-[11px] font-bold shadow-lg">JUMP</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Virtual Left-Thumbstick Zone -->
+    <div id="joystick-zone" class="md:hidden fixed bottom-36 left-5 z-20 w-24 h-24 rounded-full bg-slate-900/45 border border-slate-600/40 backdrop-blur-sm flex items-center justify-center">
+        <div id="joystick-nub" class="w-9 h-9 rounded-full bg-emerald-400/85 shadow-md pointer-events-none transition-transform duration-75"></div>
+    </div>
+
+    <!-- =======================================================================
+         [HTML-C] MULTI-TAB MODAL: CONTAINER LOOT, INVENTORY, LOOT TABLES & TUNER
+         ======================================================================= -->
+    <div id="inventory-modal" class="hidden fixed inset-0 z-30 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-slate-900/95 border border-slate-700/80 rounded-2xl max-w-5xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 shadow-2xl flex flex-col gap-4">
+
+            <!-- Modal Top Header & Tab Switcher -->
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="tab-btn-inventory" class="px-3.5 py-1.5 rounded-xl text-xs font-bold tracking-wide bg-emerald-500 text-slate-950 transition-colors cursor-pointer">
+                        BACKPACK & HOTBAR
+                    </button>
+                    <button id="tab-btn-loottables" class="px-3.5 py-1.5 rounded-xl text-xs font-bold tracking-wide bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors cursor-pointer">
+                        LOOT TABLES & ASSETS
+                    </button>
+                    <button id="tab-btn-tuner" class="px-3.5 py-1.5 rounded-xl text-xs font-bold tracking-wide bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors cursor-pointer">
+                        CAMERA TUNER
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <span id="inv-modal-weight" class="font-mono-tech text-xs text-slate-300 bg-slate-950/80 border border-slate-800 px-3 py-1 rounded-lg">
+                        Weight: 0.0 / 35.0 kg
+                    </span>
+                    <button id="btn-close-inv" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono-tech text-slate-200 cursor-pointer">
+                        CLOSE [I / ESC]
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAB 1: ACTIVE CONTAINER (WHEN SEARCHING FURNITURE) + PLAYER INVENTORY GRID + INSPECTOR -->
+            <div id="tab-content-inventory" class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <div class="lg:col-span-2 space-y-4">
+                    <!-- Active Furniture Container Panel -->
+                    <div id="container-panel" class="hidden bg-slate-950/85 border border-amber-500/45 rounded-xl p-3.5 shadow-lg">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 border-b border-slate-800 pb-2">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                                    <span id="container-panel-title" class="text-xs font-bold uppercase tracking-wider text-amber-300">CONTAINER INVENTORY</span>
+                                </div>
+                                <p id="container-panel-subtitle" class="text-[11px] text-slate-400 mt-0.5">
+                                    Click or Drag items to transfer · Shift+Click player items to store
+                                </p>
+                            </div>
+                            <button id="btn-container-takeall" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] tracking-wide shadow transition-colors cursor-pointer">
+                                TAKE ALL
+                            </button>
+                        </div>
+
+                        <div id="container-slots-grid" class="grid grid-cols-5 sm:grid-cols-6 gap-2">
+                            <!-- Container slots populated dynamically -->
+                        </div>
+                        <p id="container-empty-msg" class="hidden text-center py-3 text-xs font-mono-tech text-slate-500">
+                            [ CONTAINER IS EMPTY — SCARCITY BALANCE ROLL ]
+                        </p>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Main Backpack (24 Slots)</span>
+                            <span id="inv-grid-hint" class="text-[11px] text-slate-400">Drag to move · Right-Click split · Shift+Click transfer</span>
+                        </div>
+                        <div id="inv-backpack-grid" class="grid grid-cols-6 gap-2 bg-slate-950/60 p-3 rounded-xl border border-slate-800/90">
+                            <!-- Slots 8..31 -->
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Quick-Access Hotbar (Slots 1–8)</span>
+                            <span class="text-[11px] text-slate-400">Keys [1–8] or Scroll Wheel</span>
+                        </div>
+                        <div id="inv-hotbar-grid" class="grid grid-cols-8 gap-1.5 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/90">
+                            <!-- Slots 0..7 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Selected Item Inspector -->
+                <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+                    <div id="inspector-empty" class="h-full flex flex-col items-center justify-center text-center py-10 text-slate-500">
+                        <svg class="w-10 h-10 mb-2 opacity-40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+                        </svg>
+                        <p class="text-xs font-medium">Select any slot to inspect item stats, rarity tier, or consume/drop items.</p>
+                    </div>
+
+                    <div id="inspector-details" class="hidden flex-col justify-between h-full gap-4">
+                        <div>
+                            <div class="flex items-center gap-3 border-b border-slate-800 pb-3 mb-3">
+                                <div id="insp-icon" class="w-14 h-14 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center p-2.5 shrink-0"></div>
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span id="insp-category" class="text-[10px] font-mono-tech uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">TOOL</span>
+                                        <span id="insp-rarity" class="text-[10px] font-mono-tech uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-600">COMMON</span>
+                                    </div>
+                                    <h3 id="insp-name" class="text-base font-bold text-white mt-1">Item Name</h3>
+                                    <p id="insp-qty-wt" class="text-[11px] font-mono-tech text-slate-400">Qty: 1 / 1 · 1.0 kg</p>
+                                </div>
+                            </div>
+
+                            <p id="insp-desc" class="text-xs text-slate-300 leading-relaxed mb-3"></p>
+
+                            <div id="insp-stats" class="space-y-1.5 bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 text-xs font-mono-tech"></div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
+                            <button id="btn-insp-use" class="col-span-2 py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition-colors cursor-pointer">
+                                USE / EQUIP
+                            </button>
+                            <button id="btn-insp-split" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition-colors cursor-pointer">
+                                SPLIT HALF
+                            </button>
+                            <button id="btn-insp-drop1" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold text-xs border border-slate-700 transition-colors cursor-pointer">
+                                DROP 1
+                            </button>
+                            <button id="btn-insp-dropall" class="col-span-2 py-1.5 px-3 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 font-semibold text-xs border border-rose-800/60 transition-colors cursor-pointer">
+                                DROP ENTIRE STACK
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: LOCATION LOOT TABLES, RARITY SCARCITY & REGISTERED ASSETS DIRECTORY -->
+            <div id="tab-content-loottables" class="hidden space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-3.5">
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Loot Rarity & Probabilistic Scarcity System</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">
+                            Furniture containers are <strong class="text-amber-300">not guaranteed</strong> to spawn loot (52%–72% container chance), and rare/military items are heavily weighted down for survival balance.
+                        </p>
+                    </div>
+                    <button id="btn-modal-reroll" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow transition-colors cursor-pointer">
+                        RESET FURNITURE LOOT
+                    </button>
+                </div>
+
+                <!-- Rarity Tiers Legend Bar -->
+                <div id="rarity-tiers-legend" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <!-- Populated dynamically by HUDController from LOOT_RARITY_TIERS -->
+                </div>
+
+                <!-- 4 Location Loot Profiles Grid (Testing Grounds, Hospital, Police, Residential) -->
+                <div id="loot-tables-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <!-- Populated dynamically by HUDController from LOCATION_LOOT_TABLES -->
+                </div>
+
+                <!-- Registered Assets & Furniture Directory -->
+                <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+                        <div>
+                            <h4 class="text-sm font-bold text-white">Registered Assets & Furniture Catalog (30 Archetypes)</h4>
+                            <p class="text-[11px] text-slate-400">All props in the world are categorized, named, and labeled on crosshair inspection.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 text-[10px] font-mono-tech">
+                            <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">CONTAINER</span>
+                            <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">FUNCTIONAL</span>
+                            <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">SURFACE</span>
+                            <span class="px-2 py-0.5 rounded bg-slate-700/40 text-slate-300 border border-slate-600/50">DECORATION</span>
+                        </div>
+                    </div>
+                    <div id="furniture-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        <!-- Populated dynamically by HUDController from FURNITURE_CATALOG -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: CAMERA KINEMATICS & AUDIO TUNER -->
+            <div id="tab-content-tuner" class="hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs text-slate-400">Adjust real-time damped harmonic camera springs, anti-lag item culling distance, and synthesized Web Audio foley levels.</p>
+                    <button id="btn-reset-tuner" class="text-xs font-mono-tech text-emerald-400 hover:text-emerald-300 px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 cursor-pointer">RESET DEFAULTS</button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-950/70 border border-slate-800 rounded-2xl p-4 text-xs">
+                    <div>
+                        <div class="flex justify-between font-mono-tech mb-1.5">
+                            <span class="text-slate-300">Head-Bob Intensity</span>
+                            <span id="val-bob" class="text-emerald-400">1.00x</span>
+                        </div>
+                        <input id="slider-bob" type="range" min="0" max="2.5" step="0.05" value="1.0" class="tuner-slider">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between font-mono-tech mb-1.5">
+                            <span class="text-slate-300">Strafe Banking & Turn Roll</span>
+                            <span id="val-tilt" class="text-emerald-400">1.00x</span>
+                        </div>
+                        <input id="slider-tilt" type="range" min="0" max="2.5" step="0.05" value="1.0" class="tuner-slider">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between font-mono-tech mb-1.5">
+                            <span class="text-slate-300">Landing & Heel-Strike Jolt</span>
+                            <span id="val-landing" class="text-emerald-400">1.00x</span>
+                        </div>
+                        <input id="slider-landing" type="range" min="0" max="2.5" step="0.05" value="1.0" class="tuner-slider">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between font-mono-tech mb-1.5">
+                            <span class="text-slate-300">Dynamic FOV Kick</span>
+                            <span id="val-fov" class="text-emerald-400">1.00x</span>
+                        </div>
+                        <input id="slider-fov" type="range" min="0" max="2.0" step="0.05" value="1.0" class="tuner-slider">
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <div class="flex justify-between font-mono-tech mb-1.5">
+                            <span class="text-slate-300">Item Render Cull Distance (Anti-Lag Safeguard)</span>
+                            <span id="val-cull" class="text-amber-400">26 m</span>
+                        </div>
+                        <input id="slider-cull" type="range" min="8" max="80" step="1" value="26" class="tuner-slider">
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <div class="flex justify-between font-mono-tech mb-1.5">
+                            <span class="text-slate-300">Procedural Foley Volume</span>
+                            <span id="val-vol" class="text-emerald-400">75%</span>
+                        </div>
+                        <input id="slider-vol" type="range" min="0" max="1" step="0.05" value="0.75" class="tuner-slider">
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Floating Drag-and-Drop Ghost Icon -->
+    <div id="drag-ghost" class="hidden fixed z-50 pointer-events-none w-12 h-12 rounded-xl bg-slate-900/90 border-2 border-emerald-400 shadow-2xl flex items-center justify-center p-2 -translate-x-1/2 -translate-y-1/2"></div>
+
+    <div id="dev-menu" class="hidden fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6" aria-hidden="true">
+        <section class="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl border border-cyan-500/30 bg-slate-900/95 p-4 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="dev-menu-title">
+            <header class="mb-4 flex items-start justify-between gap-4 border-b border-slate-800 pb-3">
+                <div>
+                    <p class="font-mono-tech text-[10px] uppercase tracking-[0.2em] text-cyan-400">Testing Grounds Tools</p>
+                    <h2 id="dev-menu-title" class="mt-1 text-xl font-bold text-white">Developer Menu</h2>
+                    <p class="mt-1 text-xs text-slate-400">Playtest helpers are separated from the gameplay HUD.</p>
+                </div>
+                <button id="btn-close-dev-menu" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-mono-tech text-xs text-slate-200 hover:bg-slate-700" type="button">CLOSE [ESC]</button>
+            </header>
+
+            <nav class="mb-4 flex gap-2 border-b border-slate-800 pb-3" aria-label="Developer menu sections">
+                <button id="dev-tab-tools" type="button" aria-pressed="true" class="rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 font-mono-tech text-[11px] font-bold text-cyan-200">PLAYTEST TOOLS</button>
+                <button id="dev-tab-textures" type="button" aria-pressed="false" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 font-mono-tech text-[11px] font-bold text-slate-300">TEXTURE LIBRARY</button>
+            </nav>
+
+            <div id="dev-tools-panel" class="grid gap-3 sm:grid-cols-2">
+                <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                    <h3 class="font-mono-tech text-xs font-bold uppercase tracking-wider text-amber-300">World Reset</h3>
+                    <p class="mt-1 text-[11px] leading-relaxed text-slate-400">Click to reroll container and furniture loot, clear zone pickups, and refill functional stations.</p>
+                    <button id="dev-reset-loot" type="button" class="mt-3 w-full rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/20">RESET FURNITURE LOOT</button>
+                </div>
+
+                <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                    <h3 class="font-mono-tech text-xs font-bold uppercase tracking-wider text-emerald-300">Item Testing</h3>
+                    <label class="mt-3 block text-[11px] text-slate-400" for="dev-item-select">Item</label>
+                    <select id="dev-item-select" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"></select>
+                    <label class="mt-2 block text-[11px] text-slate-400" for="dev-item-quantity">Quantity</label>
+                    <input id="dev-item-quantity" type="number" min="1" max="30" value="1" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100">
+                    <div class="mt-3 grid grid-cols-2 gap-2">
+                        <button id="dev-spawn-item" type="button" class="rounded-lg border border-sky-500/40 bg-sky-500/10 px-2 py-2 text-[11px] font-bold text-sky-200 hover:bg-sky-500/20">SPAWN ON GROUNDS</button>
+                        <button id="dev-give-item" type="button" class="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2 py-2 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/20">GIVE TO INVENTORY</button>
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3 sm:col-span-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-mono-tech text-xs font-bold uppercase tracking-wider text-violet-300">Lighting Test</h3>
+                            <p class="mt-1 text-[11px] text-slate-400">Set a fixed time or resume the day/night cycle.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button id="dev-time-day" type="button" class="rounded-lg border border-yellow-500/35 bg-yellow-500/10 px-3 py-1.5 text-[11px] font-bold text-yellow-200 hover:bg-yellow-500/20">DAY</button>
+                            <button id="dev-time-night" type="button" class="rounded-lg border border-indigo-500/35 bg-indigo-500/10 px-3 py-1.5 text-[11px] font-bold text-indigo-200 hover:bg-indigo-500/20">NIGHT</button>
+                            <button id="dev-time-cycle" type="button" class="rounded-lg border border-violet-500/35 bg-violet-500/10 px-3 py-1.5 text-[11px] font-bold text-violet-200 hover:bg-violet-500/20">RESUME CYCLE</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <section id="dev-textures-panel" class="hidden" aria-labelledby="dev-tab-textures">
+                <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <h3 class="font-mono-tech text-xs font-bold uppercase tracking-wider text-cyan-300">Texture Library</h3>
+                        <p class="mt-1 text-[11px] text-slate-400">Browse and preview image textures registered in <code>assets/manifest.json</code>.</p>
+                    </div>
+                    <label class="text-[11px] text-slate-400" for="dev-texture-category">
+                        Category
+                        <select id="dev-texture-category" class="ml-2 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-100">
+                            <option value="all">All</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="grid gap-3 md:grid-cols-[1.25fr_0.75fr]">
+                    <div id="dev-texture-grid" class="grid max-h-80 auto-rows-max grid-cols-2 gap-2 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/60 p-3 sm:grid-cols-3" aria-live="polite"></div>
+                    <aside class="min-h-48 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                        <h4 id="dev-texture-preview-title" class="font-mono-tech text-[11px] font-bold uppercase text-slate-300">Texture Preview</h4>
+                        <div class="mt-2 flex min-h-36 items-center justify-center overflow-hidden rounded-lg border border-slate-800 bg-slate-900">
+                            <img id="dev-texture-preview-image" class="hidden max-h-64 max-w-full object-contain" alt="">
+                            <p id="dev-texture-preview-empty" class="px-3 text-center text-[11px] text-slate-500">Select a registered texture to preview it.</p>
+                        </div>
+                        <p id="dev-texture-preview-details" class="mt-2 break-all font-mono-tech text-[10px] text-slate-500"></p>
+                    </aside>
+                </div>
+                <p id="dev-texture-empty" class="hidden mt-3 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-[11px] leading-relaxed text-slate-400"></p>
+            </section>
+
+            <footer id="dev-menu-status" class="mt-3 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 font-mono-tech text-[10px] text-slate-400" aria-live="polite"></footer>
+        </section>
+    </div>
+
+    <!-- =======================================================================
+         [HTML-D] START / PAUSE ENTRY OVERLAY
+         ======================================================================= -->
+    <div id="pause-overlay" class="fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-200">
+        <div class="bg-slate-900/95 border border-slate-700/80 rounded-2xl max-w-xl w-full p-6 sm:p-8 shadow-2xl">
+            <div class="flex items-center gap-2.5 mb-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
+                <span class="text-xs font-mono-tech uppercase tracking-widest text-amber-400">Expanded Assets, Furnitures & Functional Props</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight mb-2">First-Person Survival Engine</h1>
+            <p class="text-slate-400 text-sm leading-relaxed mb-5">
+                Explore the <strong class="text-amber-300">Testing Grounds Compound</strong> packed with <strong class="text-emerald-400">30 named & labeled assets</strong> across 4 bays—search containers, operate functional stations, and test the eight-weapon combat system. Melee swings and firearms use LMB; hold for automatic fire. Reload with R. Firearms have no ADS.
+            </p>
+
+            <!-- Controls Reference Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-6 text-xs">
+                <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                    <span class="text-slate-400">Move</span>
+                    <kbd class="font-mono-tech bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700">W A S D</kbd>
+                </div>
+                <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                    <span class="text-slate-400">Search / Use</span>
+                    <kbd class="font-mono-tech bg-slate-800 text-emerald-400 px-1.5 py-0.5 rounded border border-slate-700">E</kbd>
+                </div>
+                <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                    <span class="text-slate-400">Inventory</span>
+                    <kbd class="font-mono-tech bg-slate-800 text-emerald-400 px-1.5 py-0.5 rounded border border-slate-700">I / Tab</kbd>
+                </div>
+                <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                    <span class="text-slate-400">Hotbar</span>
+                    <kbd class="font-mono-tech bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700">1–8 / Scroll</kbd>
+                </div>
+                <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                    <span class="text-slate-400">Developer Menu</span>
+                    <kbd class="font-mono-tech bg-slate-800 text-cyan-300 px-1.5 py-0.5 rounded border border-slate-700">F3</kbd>
+                </div>
+                <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                    <span class="text-slate-400">Use / Attack</span>
+                    <kbd class="font-mono-tech bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700">LMB</kbd>
+                </div>
+                <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                    <span class="text-slate-400">Reload</span>
+                    <kbd class="font-mono-tech bg-slate-800 text-amber-300 px-1.5 py-0.5 rounded border border-slate-700">R</kbd>
+                </div>
+                <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                    <span class="text-slate-400">Drop</span>
+                    <kbd class="font-mono-tech bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded border border-slate-700">Q</kbd>
+                </div>
+            </div>
+
+            <button id="btn-start" class="w-full py-3.5 px-6 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 font-bold text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition-all cursor-pointer">
+                ENTER TESTING GROUNDS
+            </button>
+        </div>
+    </div>
+    </div>
+
+    <main id="editor-workspace" aria-label="Editor workspace">
+        <section id="panel-asset-builder" class="tool-panel" hidden>
+            <div class="tool-loading" role="status"><span class="workbench-spinner"></span><span>Loading Model Builder…</span></div>
+            <iframe id="frame-asset-builder" title="Procedural Model Builder" allow="fullscreen"></iframe>
+        </section>
+        <section id="panel-map-builder" class="tool-panel" hidden>
+            <div class="tool-loading" role="status"><span class="workbench-spinner"></span><span>Loading Map Builder…</span></div>
+            <iframe id="frame-map-builder" title="Survival Map Builder" allow="fullscreen"></iframe>
+        </section>
+        <section id="panel-combat-lab" class="tool-panel" hidden>
+            <div class="tool-loading" role="status"><span class="workbench-spinner"></span><span>Loading Combat Lab…</span></div>
+            <iframe id="frame-combat-lab" title="First-Person Survival Combat Lab" allow="fullscreen"></iframe>
+        </section>
+        <section id="panel-asset-foundry" class="tool-panel" hidden>
+            <div class="tool-loading" role="status"><span class="workbench-spinner"></span><span>Loading Asset Foundry…</span></div>
+            <iframe id="frame-asset-foundry" title="Blockstyle Survival Asset Foundry" allow="fullscreen"></iframe>
+        </section>
+    </main>
+
+    <!-- =======================================================================
+         THREE.JS IMPORTMAP (three@0.160.0)
+         ======================================================================= -->
+
+
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/workbench.js"></script>
+</body>
+</html>

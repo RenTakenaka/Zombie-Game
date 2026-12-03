@@ -1,0 +1,4174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FORGE3D — Survival Game Procedural Model Builder</title>
+  <style>
+    :root {
+      --bg-app: #0d1117;
+      --bg-panel: #151b23;
+      --bg-elevated: #1c2430;
+      --bg-input: #0f141b;
+      --bg-hover: #242e3d;
+      --border: #2b3544;
+      --border-focus: #3b82f6;
+      --text-main: #e6edf3;
+      --text-muted: #8b949e;
+      --text-dim: #656d76;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --success: #10b981;
+      --success-hover: #059669;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* App Layout */
+    #app {
+      display: grid;
+      grid-template-rows: 48px 42px 1fr;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Top Toolbar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 12px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+      padding-right: 8px;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .toolbar-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 4px;
+    }
+
+    /* Asset Metadata Subbar */
+    .metabar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 12px;
+      background: #11161d;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .meta-fields {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .inline-field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .inline-field label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+    }
+
+    .path-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #7dd3fc;
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 270px 1fr 330px;
+      min-height: 0;
+      min-width: 0;
+      position: relative;
+    }
+
+    @media (max-width: 1080px) {
+      .workspace {
+        grid-template-columns: 230px 1fr 290px;
+      }
+    }
+
+    @media (max-width: 820px) {
+      #app {
+        grid-template-rows: 48px 42px 1fr;
+      }
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 45vh 1fr;
+        overflow-y: auto;
+      }
+      .panel-left {
+        border-right: none !important;
+        border-bottom: 1px solid var(--border);
+      }
+      .panel-right {
+        border-left: none !important;
+        border-top: 1px solid var(--border);
+      }
+    }
+
+    /* Panels */
+    .panel {
+      background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .panel-left {
+      border-right: 1px solid var(--border);
+    }
+
+    .panel-right {
+      border-left: 1px solid var(--border);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 12px;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .panel-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+    }
+
+    /* Buttons & Inputs */
+    button, .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, transform 0.08s;
+      user-select: none;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: #3d4b5f;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.success {
+      background: var(--success);
+      border-color: var(--success);
+      color: #052e16;
+      font-weight: 700;
+    }
+
+    button.success:hover:not(:disabled) {
+      background: var(--success-hover);
+      border-color: var(--success-hover);
+      color: #fff;
+    }
+
+    button.danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    button.active {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+
+    button.icon-btn {
+      padding: 4px 6px;
+      min-width: 26px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 4px 7px;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--border-focus);
+    }
+
+    input[type="number"] {
+      font-family: var(--font-mono);
+      width: 100%;
+    }
+
+    input[type="color"] {
+      width: 32px;
+      height: 26px;
+      padding: 1px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      cursor: pointer;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Add Parts Strip */
+    .add-parts-box {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      background: #131820;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .add-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    /* Hierarchy Tree */
+    .hierarchy-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-panel);
+    }
+
+    .tree-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tree-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 5px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .tree-item:hover {
+      background: var(--bg-elevated);
+    }
+
+    .tree-item.selected {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: rgba(59, 130, 246, 0.65);
+    }
+
+    .tree-item.locked {
+      opacity: 0.72;
+    }
+
+    .tree-left {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tree-toggle {
+      width: 16px;
+      height: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: var(--text-muted);
+      border-radius: 3px;
+    }
+
+    .tree-toggle:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .tree-icon {
+      font-size: 12px;
+      color: #7dd3fc;
+      flex-shrink: 0;
+    }
+
+    .tree-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 12.5px;
+    }
+
+    .tree-item.hidden-node .tree-name {
+      text-decoration: line-through;
+      color: var(--text-dim);
+    }
+
+    .tree-controls {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .tree-mini-btn {
+      background: transparent;
+      border: none;
+      padding: 2px 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+      border-radius: 4px;
+    }
+
+    .tree-mini-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-main);
+    }
+
+    /* Viewport */
+    .viewport-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 320px;
+      background: #0b0e13;
+      overflow: hidden;
+    }
+
+    #viewport-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    .vp-overlay-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .vp-pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      background: rgba(21, 27, 35, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      pointer-events: auto;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    }
+
+    .vp-overlay-bottom {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .vp-hud-card {
+      background: rgba(15, 20, 27, 0.85);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      pointer-events: auto;
+    }
+
+    .vp-hud-card strong {
+      color: var(--text-main);
+    }
+
+    .preview-banner {
+      position: absolute;
+      top: 54px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid var(--success);
+      color: #a7f3d0;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      pointer-events: none;
+      display: none;
+    }
+
+    /* Inspector Sections */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      border: none;
+      border-radius: 0;
+      border-bottom: 2px solid transparent;
+      padding: 9px 10px;
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: transparent;
+    }
+
+    .tab-btn.active {
+      color: var(--text-main);
+      border-bottom-color: var(--accent);
+      background: rgba(59, 130, 246, 0.08);
+    }
+
+    .section {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #93c5fd;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field label {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .axis-input {
+      display: flex;
+      align-items: center;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    .axis-tag {
+      padding: 4px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .axis-x { color: #f87171; background: rgba(248, 113, 113, 0.12); }
+    .axis-y { color: #4ade80; background: rgba(74, 222, 128, 0.12); }
+    .axis-z { color: #60a5fa; background: rgba(96, 165, 250, 0.12); }
+
+    .axis-input input {
+      border: none;
+      border-radius: 0;
+      padding: 4px 5px;
+      width: 100%;
+    }
+
+    /* Manifest & Validation */
+    .code-box {
+      background: #090d12;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #a5f3fc;
+      white-space: pre;
+      overflow-x: auto;
+      user-select: all;
+    }
+
+    .check-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      padding: 5px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+    }
+
+    .check-item.ok { border-color: rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+    .check-item.err { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 24px 14px;
+      color: var(--text-muted);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .empty-state h4 {
+      color: var(--text-main);
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+
+    .empty-state p {
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+
+    /* Modals & Toasts */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      width: 100%;
+      max-width: 640px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 12px 16px;
+      background: var(--bg-elevated);
+      border-top: 1px solid var(--border);
+    }
+
+    .template-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 10px;
+    }
+
+    .template-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      align-items: flex-start;
+    }
+
+    .template-card:hover {
+      border-color: var(--accent);
+      background: var(--bg-hover);
+    }
+
+    .template-cat {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+
+    .template-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    .template-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    #toast-container {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 1200;
+      max-width: 380px;
+    }
+
+    .toast {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      color: var(--text-main);
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      font-size: 12.5px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .toast.success { border-left-color: var(--success); }
+    .toast.warning { border-left-color: var(--warning); }
+    .toast.error { border-left-color: var(--danger); }
+
+    .autosave-banner {
+      position: fixed;
+      top: 96px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-elevated);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-md);
+      padding: 8px 14px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow-md);
+      z-index: 900;
+    }
+  </style>
+
+  <!-- Three.js 0.160.0 Import Map -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Application Toolbar -->
+    <header class="topbar">
+      <div class="toolbar-group">
+        <div class="brand">
+          <span class="brand-badge">FORGE3D</span>
+          <span>Survival Asset Builder</span>
+        </div>
+        <div class="toolbar-divider"></div>
+        <button id="btn-new" title="Start a blank model">New</button>
+        <button id="btn-templates" class="primary" title="Load an editable starting template">Templates</button>
+        <button id="btn-save-json" title="Download editable .json project">Save Project</button>
+        <button id="btn-load-json" title="Open an existing .json project">Load Project</button>
+        <button id="btn-import-gltf" title="Import .glb or self-contained .gltf as editable/reference geometry">Import GLB/glTF</button>
+      </div>
+
+      <div class="toolbar-group">
+        <button id="btn-undo" title="Undo last action (Ctrl+Z)" disabled>Undo</button>
+        <button id="btn-redo" title="Redo action (Ctrl+Y)" disabled>Redo</button>
+        <div class="toolbar-divider"></div>
+        <label style="font-size:11px;color:var(--text-muted);" for="sel-lighting">Lighting:</label>
+        <select id="sel-lighting" title="Preview lighting environment">
+          <option value="studio">Neutral Studio</option>
+          <option value="daytime">Daytime Outdoor</option>
+          <option value="nighttime">Nighttime Moon/Torch</option>
+        </select>
+        <button id="btn-preview" title="Toggle clean presentation preview mode">Preview</button>
+        <button id="btn-help" title="Usage & local HTTP server instructions">Help</button>
+        <button id="btn-export-glb" class="success" title="Validate and export binary .glb model">Export GLB</button>
+      </div>
+    </header>
+
+    <!-- Game Asset Metadata & Destination Bar -->
+    <div class="metabar">
+      <div class="meta-fields">
+        <div class="inline-field">
+          <label for="inp-model-name">Model Name</label>
+          <input type="text" id="inp-model-name" value="Supply Crate" style="width: 150px;" placeholder="e.g. Medical Cabinet" />
+        </div>
+        <div class="inline-field">
+          <label for="inp-model-id">Stable ID</label>
+          <input type="text" id="inp-model-id" value="supply_crate" style="width: 145px; font-family: var(--font-mono);" placeholder="medical_cabinet" />
+        </div>
+        <div class="inline-field">
+          <label for="sel-category">Category</label>
+          <select id="sel-category">
+            <option value="furniture">furniture</option>
+            <option value="environment/buildings">environment/buildings</option>
+            <option value="weapons">weapons</option>
+            <option value="loot">loot</option>
+            <option value="props" selected>props</option>
+            <option value="player">player</option>
+          </select>
+        </div>
+        <div class="inline-field">
+          <label for="sel-origin">Origin</label>
+          <select id="sel-origin" title="Origin alignment applied when exporting GLB">
+            <option value="ground-center" selected>Ground-Center (0, minY, 0)</option>
+            <option value="center">Bounding Center (0, 0, 0)</option>
+            <option value="authored">As-Authored World (0, 0, 0)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="path-pill" title="Target asset path for the game's GLTFLoader">
+        <span id="lbl-dest-path">assets/generated/models/props/supply_crate.glb</span>
+        <button id="btn-open-manifest" style="padding: 2px 6px; font-size: 11px;">Manifest</button>
+      </div>
+    </div>
+
+    <!-- Main 3-Column Editor Workspace -->
+    <main class="workspace">
+      <!-- Left Panel: Add Parts & Scene Hierarchy -->
+      <aside class="panel panel-left">
+        <div class="panel-header">
+          <span>Model Hierarchy</span>
+          <span id="lbl-part-count" style="font-family: var(--font-mono); font-size: 11px;">0 parts</span>
+        </div>
+
+        <div class="add-parts-box">
+          <div class="add-row">
+            <select id="sel-add-primitive" aria-label="Choose primitive to add">
+              <option value="">+ Primitive...</option>
+              <option value="box">Box</option>
+              <option value="roundedBox">Rounded Box</option>
+              <option value="cylinder">Cylinder</option>
+              <option value="cone">Cone</option>
+              <option value="sphere">Sphere</option>
+              <option value="capsule">Capsule</option>
+              <option value="plane">Plane</option>
+              <option value="torus">Torus</option>
+              <option value="extrude2d">Extruded 2D Shape</option>
+            </select>
+
+            <select id="sel-add-detail" aria-label="Choose reusable detail part to add">
+              <option value="">+ Detail Part...</option>
+              <option value="pipe">Pipe</option>
+              <option value="handle">Handle</option>
+              <option value="leg">Leg</option>
+              <option value="panel">Panel</option>
+              <option value="trim">Trim</option>
+              <option value="seam">Seam</option>
+              <option value="bolt">Bolt</option>
+              <option value="vent">Vent</option>
+              <option value="shelf">Shelf</option>
+              <option value="label">Label</option>
+              <option value="decal">Decal</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button id="btn-add-group" style="flex:1;" title="Create an empty group container">+ Empty Group</button>
+            <button id="btn-snap-origin" style="flex:1;" title="Align current model parts to Ground-Center origin">Center on Ground</button>
+          </div>
+        </div>
+
+        <div class="hierarchy-actions">
+          <button id="btn-node-rename" class="icon-btn" title="Rename selected part (F2)" disabled>Rename</button>
+          <button id="btn-node-dup" class="icon-btn" title="Duplicate selected part (Ctrl+D)" disabled>Duplicate</button>
+          <button id="btn-node-group" class="icon-btn" title="Wrap selected part in a new Group" disabled>Group</button>
+          <button id="btn-node-ungroup" class="icon-btn" title="Unpack selected Group" disabled>Ungroup</button>
+          <button id="btn-node-del" class="icon-btn danger" title="Delete selected part (Del)" disabled>Delete</button>
+        </div>
+
+        <div class="panel-scroll" id="hierarchy-container"></div>
+      </aside>
+
+      <!-- Center Panel: Interactive 3D Viewport -->
+      <section class="viewport-wrap" id="viewport-container">
+        <canvas id="viewport-canvas"></canvas>
+
+        <!-- Floating Viewport Controls -->
+        <div class="vp-overlay-top" id="vp-controls-bar">
+          <div class="vp-pill-group">
+            <button id="btn-gizmo-translate" class="active" title="Move tool (W)">Move</button>
+            <button id="btn-gizmo-rotate" title="Rotate tool (E)">Rotate</button>
+            <button id="btn-gizmo-scale" title="Scale tool (R)">Scale</button>
+            <button id="btn-gizmo-space" title="Toggle World / Local gizmo space (X)">World</button>
+          </div>
+
+          <div class="vp-pill-group">
+            <button id="btn-snap-toggle" title="Toggle transform snapping">Snap: Off</button>
+            <select id="sel-snap-step" title="Grid snap increment (meters / degrees)">
+              <option value="0.01">0.01m / 5°</option>
+              <option value="0.05" selected>0.05m / 15°</option>
+              <option value="0.1">0.10m / 30°</option>
+              <option value="0.25">0.25m / 45°</option>
+            </select>
+          </div>
+
+          <div class="vp-pill-group">
+            <button id="btn-focus" title="Frame selected part or whole model (F)">Focus</button>
+            <button id="btn-cam-toggle" title="Switch Perspective / Orthographic camera (P)">Persp</button>
+            <button id="btn-toggle-grid" class="active" title="Show/hide floor grid">Grid</button>
+            <button id="btn-toggle-axes" class="active" title="Show/hide world axes (+X Red, +Y Green, +Z Blue)">Axes</button>
+          </div>
+        </div>
+
+        <div class="preview-banner" id="preview-banner">
+          PREVIEW MODE — Editor overlays hidden. Click "Preview" again to resume editing.
+        </div>
+
+        <!-- Bottom Viewport Telemetry -->
+        <div class="vp-overlay-bottom" id="vp-hud-bar">
+          <div class="vp-hud-card" id="hud-dimensions">
+            Size: <strong>0.00 × 0.00 × 0.00 m</strong> | Meshes: <strong>0</strong> | Tris: <strong>0</strong>
+          </div>
+          <div class="vp-hud-card">
+            Units: <strong>Meters</strong> | Up: <strong>+Y</strong> | Forward: <strong>+Z</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Inspector & Manifest/Export -->
+      <aside class="panel panel-right">
+        <div class="tabs">
+          <button class="tab-btn active" id="tab-inspector">Inspector</button>
+          <button class="tab-btn" id="tab-manifest">Manifest & Export</button>
+        </div>
+
+        <div class="panel-scroll" id="inspector-container"></div>
+        <div class="panel-scroll" id="manifest-container" style="display: none;"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Hidden File Inputs -->
+  <input type="file" id="file-input-json" accept=".json,application/json" style="display:none;" />
+  <input type="file" id="file-input-gltf" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" style="display:none;" />
+
+  <!-- Autosave Recovery Banner -->
+  <div class="autosave-banner" id="autosave-banner">
+    <span style="font-size: 12px;">Recoverable autosave draft found in browser storage.</span>
+    <button id="btn-restore-autosave" class="primary">Restore Draft</button>
+    <button id="btn-dismiss-autosave">Dismiss</button>
+  </div>
+
+  <!-- General Purpose Modal (Templates, Confirmations, Help) -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="modal-title">Modal</span>
+        <button id="modal-close" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { TransformControls } from 'three/addons/controls/TransformControls.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+    import { saveGeneratedFile } from '../js/core/generated-file-store.js';
+
+    /* ============================================================================
+       1. CONSTANTS, MATERIAL PRESETS & UTILITY HELPERS
+       ============================================================================ */
+    const AUTOSAVE_KEY = 'forge3d_survival_model_builder_autosave_v1';
+    const MAX_HISTORY = 40;
+
+    const MATERIAL_PRESETS = {
+      painted_metal: { label: 'Painted Metal', color: '#475569', roughness: 0.48, metalness: 0.65, opacity: 1.0, textureType: 'light_wear' },
+      bare_metal:    { label: 'Bare Metal',    color: '#94a3b8', roughness: 0.28, metalness: 0.92, opacity: 1.0, textureType: 'brushed_metal' },
+      wood:          { label: 'Wood',          color: '#85583f', roughness: 0.78, metalness: 0.04, opacity: 1.0, textureType: 'wood_grain' },
+      concrete:      { label: 'Concrete',      color: '#78716c', roughness: 0.92, metalness: 0.02, opacity: 1.0, textureType: 'concrete_noise' },
+      plastic:       { label: 'Plastic',       color: '#2563eb', roughness: 0.38, metalness: 0.05, opacity: 1.0, textureType: 'none' },
+      fabric:        { label: 'Fabric',        color: '#4b5563', roughness: 0.95, metalness: 0.00, opacity: 1.0, textureType: 'concrete_noise' },
+      glass:         { label: 'Glass',         color: '#bae6fd', roughness: 0.10, metalness: 0.10, opacity: 0.38, textureType: 'none' },
+      rubber:        { label: 'Rubber',        color: '#1e293b', roughness: 0.86, metalness: 0.02, opacity: 1.0, textureType: 'none' }
+    };
+
+    const VALID_CATEGORIES = [
+      'furniture',
+      'environment/buildings',
+      'weapons',
+      'loot',
+      'props',
+      'player'
+    ];
+
+    function uid(prefix = 'part') {
+      return `${prefix}_${Math.random().toString(36).slice(2, 8)}_${Date.now().toString(36).slice(-4)}`;
+    }
+
+    function slugifyId(text) {
+      const clean = String(text || '')
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      return clean || 'untitled_model';
+    }
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function roundNum(v, decimals = 4) {
+      const f = Math.pow(10, decimals);
+      return Math.round((Number(v) || 0) * f) / f;
+    }
+
+    function showToast(message, type = 'info', duration = 3800) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span><button class="tree-mini-btn" aria-label="Close">✕</button>`;
+      el.querySelector('button').addEventListener('click', () => el.remove());
+      container.appendChild(el);
+      if (duration > 0) {
+        setTimeout(() => {
+          if (el.parentNode) el.remove();
+        }, duration);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('Manifest snippet copied to clipboard.', 'success');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Manifest snippet copied to clipboard.', 'success');
+      } catch (err) {
+        showToast('Could not auto-copy. Please select and copy from the snippet box.', 'warning');
+      }
+      document.body.removeChild(ta);
+    }
+
+    /* ============================================================================
+       2. PROCEDURAL SURFACE TEXTURE GENERATOR (EXPORT-READY CANVAS TEXTURES)
+       ============================================================================ */
+    const textureCache = new Map();
+
+    function seededNoise(x, y) {
+      const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+      return n - Math.floor(n);
+    }
+
+    function getProceduralTexture(type, baseColorHex, scaleU = 1, scaleV = 1, labelText = 'SUPPLY') {
+      if (!type || type === 'none') return null;
+
+      const key = `${type}|${baseColorHex}|${scaleU}|${scaleV}|${labelText}`;
+      if (textureCache.has(key)) {
+        return textureCache.get(key);
+      }
+
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const baseColor = new THREE.Color(baseColorHex || '#888888');
+      const r = Math.round(baseColor.r * 255);
+      const g = Math.round(baseColor.g * 255);
+      const b = Math.round(baseColor.b * 255);
+
+      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+      ctx.fillRect(0, 0, size, size);
+
+      if (type === 'wood_grain') {
+        for (let y = 0; y < size; y += 2) {
+          const wave = Math.sin(y * 0.045) * 14 + Math.cos(y * 0.13) * 6;
+          const shade = Math.sin((y + wave) * 0.22) * 22;
+          ctx.fillStyle = `rgba(${shade > 0 ? 255 : 15}, ${shade > 0 ? 235 : 10}, ${shade > 0 ? 210 : 5}, ${Math.abs(shade) / 140})`;
+          ctx.fillRect(0, y, size, 2);
+        }
+        // Subtle plank seams
+        ctx.fillStyle = 'rgba(15, 10, 5, 0.28)';
+        ctx.fillRect(0, 127, size, 2);
+        ctx.fillRect(0, 255, size, 2);
+        ctx.fillRect(0, 383, size, 2);
+      } else if (type === 'brushed_metal') {
+        for (let i = 0; i < 1600; i++) {
+          const y = Math.floor(seededNoise(i, 1.3) * size);
+          const x = Math.floor(seededNoise(i, 2.7) * size);
+          const len = 30 + seededNoise(i, 4.1) * 140;
+          const bright = seededNoise(i, 7.9) > 0.5;
+          ctx.fillStyle = bright ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.08)';
+          ctx.fillRect(x, y, len, 1);
+        }
+      } else if (type === 'concrete_noise') {
+        for (let i = 0; i < 4500; i++) {
+          const x = seededNoise(i, 3.1) * size;
+          const y = seededNoise(i, 8.4) * size;
+          const rad = 1 + seededNoise(i, 5.2) * 3.2;
+          const dark = seededNoise(i, 9.7) > 0.45;
+          ctx.fillStyle = dark ? 'rgba(0,0,0,0.09)' : 'rgba(255,255,255,0.07)';
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (type === 'light_wear') {
+        // Scuffs & edge wear mottling
+        for (let i = 0; i < 900; i++) {
+          const x = seededNoise(i, 11.2) * size;
+          const y = seededNoise(i, 14.8) * size;
+          const w = 2 + seededNoise(i, 19.1) * 18;
+          const h = 1 + seededNoise(i, 23.4) * 4;
+          ctx.fillStyle = seededNoise(i, 2.2) > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(15,15,15,0.12)';
+          ctx.fillRect(x, y, w, h);
+        }
+        ctx.strokeStyle = 'rgba(220, 225, 230, 0.25)';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, size - 10, size - 10);
+      } else if (type === 'hazard_stripes') {
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#18181b';
+        const stripeW = 48;
+        for (let x = -size; x < size * 2; x += stripeW * 2) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x + stripeW, 0);
+          ctx.lineTo(x + stripeW - size, size);
+          ctx.lineTo(x - size, size);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (type === 'vents_grid') {
+        const rows = 10;
+        const cols = 2;
+        const padX = 36;
+        const padY = 26;
+        const slotW = (size - padX * (cols + 1)) / cols;
+        const slotH = (size - padY * (rows + 1)) / rows;
+        for (let rIdx = 0; rIdx < rows; rIdx++) {
+          for (let cIdx = 0; cIdx < cols; cIdx++) {
+            const sx = padX + cIdx * (slotW + padX);
+            const sy = padY + rIdx * (slotH + padY);
+            ctx.fillStyle = '#0b0f14';
+            ctx.fillRect(sx, sy, slotW, slotH);
+            ctx.fillStyle = 'rgba(255,255,255,0.18)';
+            ctx.fillRect(sx, sy + slotH, slotW, 3);
+          }
+        }
+      } else if (type === 'label_stencil') {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.lineWidth = 14;
+        ctx.strokeRect(24, 24, size - 48, size - 48);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const text = (labelText || 'SUPPLY').toUpperCase().slice(0, 18);
+        const fontSize = text.length > 10 ? 44 : 64;
+        ctx.font = `900 ${fontSize}px monospace`;
+        ctx.fillText(text, size / 2, size / 2);
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(Math.max(0.05, Number(scaleU) || 1), Math.max(0.05, Number(scaleV) || 1));
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.needsUpdate = true;
+
+      textureCache.set(key, texture);
+      return texture;
+    }
+
+    /* ============================================================================
+       3. PRIMITIVE DEFINITIONS, 2D EXTRUSION & REUSABLE DETAIL BUILDERS
+       ============================================================================ */
+    const SHAPE_DEFAULTS = {
+      box: {
+        width: 0.6, height: 0.6, depth: 0.6,
+        widthSegments: 1, heightSegments: 1, depthSegments: 1
+      },
+      roundedBox: {
+        width: 0.6, height: 0.6, depth: 0.6,
+        radius: 0.04, segments: 3
+      },
+      cylinder: {
+        radiusTop: 0.15, radiusBottom: 0.15, height: 0.6,
+        radialSegments: 20, openEnded: false
+      },
+      cone: {
+        radius: 0.2, height: 0.5,
+        radialSegments: 20, openEnded: false
+      },
+      sphere: {
+        radius: 0.25, widthSegments: 24, heightSegments: 16
+      },
+      capsule: {
+        radius: 0.12, length: 0.4,
+        capSegments: 8, radialSegments: 16
+      },
+      plane: {
+        width: 0.5, height: 0.5
+      },
+      torus: {
+        radius: 0.22, tube: 0.04,
+        radialSegments: 14, tubularSegments: 28, arcDeg: 360
+      },
+      extrude2d: {
+        profile: 'l_beam',
+        width: 0.3,
+        height: 0.3,
+        depth: 0.6,
+        bevelEnabled: true,
+        bevelThickness: 0.008,
+        bevelSize: 0.008,
+        pointsText: '-0.15,-0.15; 0.15,-0.15; 0.15,-0.09; -0.09,-0.09; -0.09,0.15; -0.15,0.15'
+      }
+    };
+
+    const EXTRUDE_PROFILES = {
+      l_beam: '-0.15,-0.15; 0.15,-0.15; 0.15,-0.09; -0.09,-0.09; -0.09,0.15; -0.15,0.15',
+      t_beam: '-0.15,0.09; 0.15,0.09; 0.15,0.15; 0.03,0.15; 0.03,-0.15; -0.03,-0.15; -0.03,0.15; -0.15,0.15',
+      chamfer_plate: '-0.12,-0.15; 0.12,-0.15; 0.15,-0.12; 0.15,0.12; 0.12,0.15; -0.12,0.15; -0.15,0.12; -0.15,-0.12',
+      gusset: '-0.15,-0.15; 0.15,-0.15; -0.15,0.15',
+      arch: '-0.15,-0.15; -0.08,-0.15; -0.08,0.04; 0.08,0.04; 0.08,-0.15; 0.15,-0.15; 0.15,0.15; -0.15,0.15'
+    };
+
+    function parse2DPolygon(pointsText, fallbackW = 0.3, fallbackH = 0.3) {
+      const pts = [];
+      const tokens = String(pointsText || '').split(';');
+      for (const tok of tokens) {
+        const parts = tok.trim().split(',');
+        if (parts.length >= 2) {
+          const x = parseFloat(parts[0]);
+          const y = parseFloat(parts[1]);
+          if (Number.isFinite(x) && Number.isFinite(y)) {
+            pts.push(new THREE.Vector2(x, y));
+          }
+        }
+      }
+      if (pts.length < 3) {
+        const hw = Math.max(0.01, fallbackW / 2);
+        const hh = Math.max(0.01, fallbackH / 2);
+        return [
+          new THREE.Vector2(-hw, -hh),
+          new THREE.Vector2(hw, -hh),
+          new THREE.Vector2(hw, hh),
+          new THREE.Vector2(-hw, hh)
+        ];
+      }
+      return pts;
+    }
+
+    function createGeometryFromNode(node) {
+      const p = node.params || {};
+      switch (node.shape) {
+        case 'box': {
+          return new THREE.BoxGeometry(
+            Math.max(0.002, p.width ?? 0.6),
+            Math.max(0.002, p.height ?? 0.6),
+            Math.max(0.002, p.depth ?? 0.6),
+            clamp(Math.round(p.widthSegments ?? 1), 1, 32),
+            clamp(Math.round(p.heightSegments ?? 1), 1, 32),
+            clamp(Math.round(p.depthSegments ?? 1), 1, 32)
+          );
+        }
+        case 'roundedBox': {
+          const w = Math.max(0.005, p.width ?? 0.6);
+          const h = Math.max(0.005, p.height ?? 0.6);
+          const d = Math.max(0.005, p.depth ?? 0.6);
+          const maxR = Math.min(w, h, d) * 0.48;
+          const r = clamp(p.radius ?? 0.04, 0.001, maxR);
+          const seg = clamp(Math.round(p.segments ?? 3), 1, 10);
+          return new RoundedBoxGeometry(w, h, d, seg, r);
+        }
+        case 'cylinder': {
+          return new THREE.CylinderGeometry(
+            Math.max(0, p.radiusTop ?? 0.15),
+            Math.max(0, p.radiusBottom ?? 0.15),
+            Math.max(0.002, p.height ?? 0.6),
+            clamp(Math.round(p.radialSegments ?? 20), 3, 64),
+            1,
+            Boolean(p.openEnded)
+          );
+        }
+        case 'cone': {
+          return new THREE.ConeGeometry(
+            Math.max(0.002, p.radius ?? 0.2),
+            Math.max(0.002, p.height ?? 0.5),
+            clamp(Math.round(p.radialSegments ?? 20), 3, 64),
+            1,
+            Boolean(p.openEnded)
+          );
+        }
+        case 'sphere': {
+          return new THREE.SphereGeometry(
+            Math.max(0.002, p.radius ?? 0.25),
+            clamp(Math.round(p.widthSegments ?? 24), 6, 64),
+            clamp(Math.round(p.heightSegments ?? 16), 4, 48)
+          );
+        }
+        case 'capsule': {
+          return new THREE.CapsuleGeometry(
+            Math.max(0.002, p.radius ?? 0.12),
+            Math.max(0.002, p.length ?? 0.4),
+            clamp(Math.round(p.capSegments ?? 8), 2, 24),
+            clamp(Math.round(p.radialSegments ?? 16), 4, 48)
+          );
+        }
+        case 'plane': {
+          return new THREE.PlaneGeometry(
+            Math.max(0.002, p.width ?? 0.5),
+            Math.max(0.002, p.height ?? 0.5)
+          );
+        }
+        case 'torus': {
+          return new THREE.TorusGeometry(
+            Math.max(0.005, p.radius ?? 0.22),
+            Math.max(0.002, p.tube ?? 0.04),
+            clamp(Math.round(p.radialSegments ?? 14), 4, 48),
+            clamp(Math.round(p.tubularSegments ?? 28), 6, 96),
+            THREE.MathUtils.degToRad(clamp(p.arcDeg ?? 360, 10, 360))
+          );
+        }
+        case 'extrude2d': {
+          const pts = parse2DPolygon(p.pointsText, p.width, p.height);
+          const shape = new THREE.Shape(pts);
+          const depth = Math.max(0.004, p.depth ?? 0.6);
+          const bevelEnabled = Boolean(p.bevelEnabled);
+          const geo = new THREE.ExtrudeGeometry(shape, {
+            depth,
+            bevelEnabled,
+            bevelThickness: bevelEnabled ? clamp(p.bevelThickness ?? 0.008, 0, 0.1) : 0,
+            bevelSize: bevelEnabled ? clamp(p.bevelSize ?? 0.008, 0, 0.1) : 0,
+            bevelSegments: 2
+          });
+          // Center extrusion along Z so pivot is intuitive
+          geo.translate(0, 0, -depth / 2);
+          geo.computeVertexNormals();
+          return geo;
+        }
+        default:
+          return new THREE.BoxGeometry(0.5, 0.5, 0.5);
+      }
+    }
+
+    function createMaterialFromNode(matSpec) {
+      const m = matSpec || MATERIAL_PRESETS.painted_metal;
+      const tex = getProceduralTexture(
+        m.textureType || 'none',
+        m.color || '#64748b',
+        m.textureScale?.[0] ?? 1,
+        m.textureScale?.[1] ?? 1,
+        m.labelText || 'SUPPLY'
+      );
+
+      const opacity = clamp(m.opacity ?? 1, 0.02, 1);
+      const isTransparent = opacity < 0.999;
+
+      return new THREE.MeshStandardMaterial({
+        color: tex ? new THREE.Color('#ffffff') : new THREE.Color(m.color || '#64748b'),
+        map: tex || null,
+        roughness: clamp(m.roughness ?? 0.5, 0, 1),
+        metalness: clamp(m.metalness ?? 0.5, 0, 1),
+        opacity,
+        transparent: isTransparent,
+        side: THREE.DoubleSide
+      });
+    }
+
+    function createPrimitiveNode(name, shape, paramOverrides = {}, matPreset = 'painted_metal', matOverrides = {}, transformOverrides = {}) {
+      const baseParams = deepClone(SHAPE_DEFAULTS[shape] || SHAPE_DEFAULTS.box);
+      const baseMat = deepClone(MATERIAL_PRESETS[matPreset] || MATERIAL_PRESETS.painted_metal);
+      return {
+        id: uid('mesh'),
+        name,
+        type: 'primitive',
+        shape,
+        visible: true,
+        locked: false,
+        params: { ...baseParams, ...paramOverrides },
+        material: {
+          preset: matPreset,
+          ...baseMat,
+          textureScale: [1, 1],
+          labelText: 'SUPPLY',
+          ...matOverrides
+        },
+        transform: {
+          position: transformOverrides.position || [0, (baseParams.height ?? 0.5) / 2, 0],
+          rotation: transformOverrides.rotation || [0, 0, 0],
+          scale: transformOverrides.scale || [1, 1, 1]
+        },
+        metadata: {
+          role: 'solid',
+          notes: ''
+        }
+      };
+    }
+
+    function createGroupNode(name, children = [], position = [0, 0, 0], rotation = [0, 0, 0]) {
+      return {
+        id: uid('grp'),
+        name,
+        type: 'group',
+        visible: true,
+        locked: false,
+        expanded: true,
+        children,
+        transform: {
+          position,
+          rotation,
+          scale: [1, 1, 1]
+        },
+        metadata: {
+          role: 'group',
+          notes: ''
+        }
+      };
+    }
+
+    function buildDetailPartNode(detailType) {
+      switch (detailType) {
+        case 'pipe':
+          return createPrimitiveNode(
+            'Metal Pipe',
+            'cylinder',
+            { radiusTop: 0.025, radiusBottom: 0.025, height: 0.8, radialSegments: 16 },
+            'bare_metal',
+            {},
+            { position: [0, 0.4, 0] }
+          );
+        case 'handle': {
+          const grip = createPrimitiveNode('Grip Bar', 'cylinder', { radiusTop: 0.012, radiusBottom: 0.012, height: 0.16, radialSegments: 12 }, 'bare_metal', {}, { position: [0, 0, 0.04], rotation: [0, 0, 90] });
+          const postL = createPrimitiveNode('Standoff Left', 'cylinder', { radiusTop: 0.01, radiusBottom: 0.01, height: 0.04, radialSegments: 10 }, 'bare_metal', {}, { position: [-0.065, 0, 0.02], rotation: [90, 0, 0] });
+          const postR = createPrimitiveNode('Standoff Right', 'cylinder', { radiusTop: 0.01, radiusBottom: 0.01, height: 0.04, radialSegments: 10 }, 'bare_metal', {}, { position: [0.065, 0, 0.02], rotation: [90, 0, 0] });
+          return createGroupNode('Door Handle', [grip, postL, postR], [0, 0.5, 0]);
+        }
+        case 'leg': {
+          const shaft = createPrimitiveNode('Leg Shaft', 'cylinder', { radiusTop: 0.025, radiusBottom: 0.018, height: 0.68, radialSegments: 14 }, 'bare_metal', {}, { position: [0, 0.36, 0] });
+          const foot = createPrimitiveNode('Rubber Foot', 'cylinder', { radiusTop: 0.022, radiusBottom: 0.024, height: 0.02, radialSegments: 14 }, 'rubber', {}, { position: [0, 0.01, 0] });
+          return createGroupNode('Support Leg', [shaft, foot], [0, 0, 0]);
+        }
+        case 'panel':
+          return createPrimitiveNode(
+            'Structural Panel',
+            'roundedBox',
+            { width: 0.6, height: 0.8, depth: 0.025, radius: 0.008, segments: 2 },
+            'painted_metal',
+            {},
+            { position: [0, 0.4, 0] }
+          );
+        case 'trim':
+          return createPrimitiveNode(
+            'Corner Trim',
+            'extrude2d',
+            {
+              profile: 'l_beam',
+              width: 0.08,
+              height: 0.08,
+              depth: 0.8,
+              bevelEnabled: false,
+              pointsText: '-0.04,-0.04; 0.04,-0.04; 0.04,-0.025; -0.025,-0.025; -0.025,0.04; -0.04,0.04'
+            },
+            'bare_metal',
+            { color: '#64748b' },
+            { position: [0, 0.4, 0], rotation: [90, 0, 0] }
+          );
+        case 'seam':
+          return createPrimitiveNode(
+            'Panel Seam',
+            'box',
+            { width: 0.6, height: 0.008, depth: 0.012 },
+            'rubber',
+            { color: '#0f172a' },
+            { position: [0, 0.4, 0] }
+          );
+        case 'bolt':
+          return createPrimitiveNode(
+            'Hex Bolt',
+            'cylinder',
+            { radiusTop: 0.014, radiusBottom: 0.014, height: 0.014, radialSegments: 6 },
+            'bare_metal',
+            { color: '#cbd5e1' },
+            { position: [0, 0.007, 0], rotation: [90, 0, 0] }
+          );
+        case 'vent':
+          return createPrimitiveNode(
+            'Louvered Vent',
+            'box',
+            { width: 0.32, height: 0.22, depth: 0.015 },
+            'painted_metal',
+            { color: '#334155', textureType: 'vents_grid' },
+            { position: [0, 0.4, 0] }
+          );
+        case 'shelf':
+          return createPrimitiveNode(
+            'Shelf Plank',
+            'box',
+            { width: 0.76, height: 0.024, depth: 0.36 },
+            'wood',
+            {},
+            { position: [0, 0.4, 0] }
+          );
+        case 'label': {
+          const n = createPrimitiveNode(
+            'Stencil Label',
+            'plane',
+            { width: 0.32, height: 0.14 },
+            'painted_metal',
+            { color: '#1e3a2f', textureType: 'label_stencil', labelText: 'MEDICAL' },
+            { position: [0, 0.4, 0.005] }
+          );
+          n.metadata.role = 'decal';
+          return n;
+        }
+        case 'decal': {
+          const n = createPrimitiveNode(
+            'Hazard Decal',
+            'plane',
+            { width: 0.45, height: 0.12 },
+            'plastic',
+            { color: '#eab308', textureType: 'hazard_stripes', opacity: 0.92 },
+            { position: [0, 0.2, 0.005] }
+          );
+          n.metadata.role = 'decal';
+          return n;
+        }
+        default:
+          return createPrimitiveNode('Box Part', 'box');
+      }
+    }
+
+    /* ============================================================================
+       4. STARTER TEMPLATE LIBRARY (ALL EDITABLE MULTI-PART ASSEMBLIES)
+       ============================================================================ */
+    const TEMPLATES = [
+      {
+        id: 'crate',
+        title: 'Supply Crate',
+        category: 'props',
+        desc: 'Reinforced wooden crate with corner trims, cross-bracing, and stencil label.',
+        build() {
+          const body = createPrimitiveNode('Crate Body', 'box', { width: 0.8, height: 0.6, depth: 0.6 }, 'wood', { color: '#7c5338' }, { position: [0, 0.3, 0] });
+          const lid = createPrimitiveNode('Top Lid', 'roundedBox', { width: 0.83, height: 0.05, depth: 0.63, radius: 0.008, segments: 2 }, 'wood', { color: '#6b442b' }, { position: [0, 0.615, 0] });
+          const band1 = createPrimitiveNode('Front Trim Bar', 'box', { width: 0.82, height: 0.06, depth: 0.02 }, 'painted_metal', { color: '#334155' }, { position: [0, 0.12, 0.305] });
+          const band2 = createPrimitiveNode('Upper Trim Bar', 'box', { width: 0.82, height: 0.06, depth: 0.02 }, 'painted_metal', { color: '#334155' }, { position: [0, 0.48, 0.305] });
+          const label = createPrimitiveNode('Crate Stencil', 'plane', { width: 0.36, height: 0.14 }, 'painted_metal', { color: '#28362c', textureType: 'label_stencil', labelText: 'SUPPLIES' }, { position: [0, 0.3, 0.304] });
+          label.metadata.role = 'decal';
+          return [createGroupNode('Supply Crate Root', [body, lid, band1, band2, label])];
+        }
+      },
+      {
+        id: 'cabinet',
+        title: 'Medical Cabinet',
+        category: 'furniture',
+        desc: 'Wall/floor metal cabinet with interior shelves, doors, handles, and cross label.',
+        build() {
+          const back = createPrimitiveNode('Back Panel', 'box', { width: 0.72, height: 1.2, depth: 0.025 }, 'painted_metal', { color: '#cbd5e1' }, { position: [0, 0.6, -0.17] });
+          const sideL = createPrimitiveNode('Left Wall', 'box', { width: 0.025, height: 1.2, depth: 0.36 }, 'painted_metal', { color: '#cbd5e1' }, { position: [-0.348, 0.6, 0] });
+          const sideR = createPrimitiveNode('Right Wall', 'box', { width: 0.025, height: 1.2, depth: 0.36 }, 'painted_metal', { color: '#cbd5e1' }, { position: [0.348, 0.6, 0] });
+          const top = createPrimitiveNode('Top Cap', 'roundedBox', { width: 0.74, height: 0.03, depth: 0.38, radius: 0.008, segments: 2 }, 'painted_metal', { color: '#94a3b8' }, { position: [0, 1.205, 0] });
+          const bottom = createPrimitiveNode('Base', 'box', { width: 0.72, height: 0.04, depth: 0.36 }, 'painted_metal', { color: '#64748b' }, { position: [0, 0.02, 0] });
+          const shelf1 = createPrimitiveNode('Shelf Lower', 'box', { width: 0.68, height: 0.018, depth: 0.32 }, 'bare_metal', {}, { position: [0, 0.42, -0.01] });
+          const shelf2 = createPrimitiveNode('Shelf Upper', 'box', { width: 0.68, height: 0.018, depth: 0.32 }, 'bare_metal', {}, { position: [0, 0.82, -0.01] });
+          const doorL = createPrimitiveNode('Left Door', 'roundedBox', { width: 0.34, height: 1.12, depth: 0.02, radius: 0.006, segments: 2 }, 'painted_metal', { color: '#e2e8f0' }, { position: [-0.175, 0.6, 0.175] });
+          const doorR = createPrimitiveNode('Right Door', 'roundedBox', { width: 0.34, height: 1.12, depth: 0.02, radius: 0.006, segments: 2 }, 'painted_metal', { color: '#e2e8f0' }, { position: [0.175, 0.6, 0.175] });
+          const handleL = createPrimitiveNode('Handle Left', 'box', { width: 0.016, height: 0.12, depth: 0.025 }, 'bare_metal', {}, { position: [-0.035, 0.6, 0.195] });
+          const handleR = createPrimitiveNode('Handle Right', 'box', { width: 0.016, height: 0.12, depth: 0.025 }, 'bare_metal', {}, { position: [0.035, 0.6, 0.195] });
+          const label = createPrimitiveNode('Med Label', 'plane', { width: 0.24, height: 0.1 }, 'painted_metal', { color: '#b91c1c', textureType: 'label_stencil', labelText: 'FIRST AID' }, { position: [-0.175, 0.95, 0.188] });
+          return [createGroupNode('Medical Cabinet', [back, sideL, sideR, top, bottom, shelf1, shelf2, doorL, doorR, handleL, handleR, label])];
+        }
+      },
+      {
+        id: 'table',
+        title: 'Workbench Table',
+        category: 'furniture',
+        desc: 'Heavy survival workbench with timber planks, steel frame, and 4 legs.',
+        build() {
+          const top = createPrimitiveNode('Tabletop', 'roundedBox', { width: 1.5, height: 0.05, depth: 0.78, radius: 0.01, segments: 2 }, 'wood', { color: '#784f34' }, { position: [0, 0.775, 0] });
+          const frameF = createPrimitiveNode('Front Apron', 'box', { width: 1.38, height: 0.07, depth: 0.03 }, 'painted_metal', { color: '#334155' }, { position: [0, 0.715, 0.32] });
+          const frameB = createPrimitiveNode('Back Apron', 'box', { width: 1.38, height: 0.07, depth: 0.03 }, 'painted_metal', { color: '#334155' }, { position: [0, 0.715, -0.32] });
+          const legs = [
+            ['Leg FL', -0.66, 0.32],
+            ['Leg FR', 0.66, 0.32],
+            ['Leg BL', -0.66, -0.32],
+            ['Leg BR', 0.66, -0.32]
+          ].map(([n, x, z]) => createPrimitiveNode(n, 'box', { width: 0.055, height: 0.75, depth: 0.055 }, 'painted_metal', { color: '#334155' }, { position: [x, 0.375, z] }));
+          return [createGroupNode('Workbench Table', [top, frameF, frameB, ...legs])];
+        }
+      },
+      {
+        id: 'chair',
+        title: 'Camp Chair',
+        category: 'furniture',
+        desc: 'Sturdy metal and wood chair with angled backrest and 4 tubular legs.',
+        build() {
+          const seat = createPrimitiveNode('Seat Cushion', 'roundedBox', { width: 0.44, height: 0.04, depth: 0.42, radius: 0.012, segments: 2 }, 'wood', { color: '#85583f' }, { position: [0, 0.45, 0] });
+          const back = createPrimitiveNode('Backrest', 'roundedBox', { width: 0.44, height: 0.22, depth: 0.03, radius: 0.01, segments: 2 }, 'wood', { color: '#85583f' }, { position: [0, 0.76, -0.19], rotation: [-8, 0, 0] });
+          const postL = createPrimitiveNode('Back Post L', 'cylinder', { radiusTop: 0.014, radiusBottom: 0.014, height: 0.85, radialSegments: 12 }, 'bare_metal', {}, { position: [-0.19, 0.425, -0.18] });
+          const postR = createPrimitiveNode('Back Post R', 'cylinder', { radiusTop: 0.014, radiusBottom: 0.014, height: 0.85, radialSegments: 12 }, 'bare_metal', {}, { position: [0.19, 0.425, -0.18] });
+          const legFL = createPrimitiveNode('Front Leg L', 'cylinder', { radiusTop: 0.014, radiusBottom: 0.014, height: 0.44, radialSegments: 12 }, 'bare_metal', {}, { position: [-0.19, 0.22, 0.17] });
+          const legFR = createPrimitiveNode('Front Leg R', 'cylinder', { radiusTop: 0.014, radiusBottom: 0.014, height: 0.44, radialSegments: 12 }, 'bare_metal', {}, { position: [0.19, 0.22, 0.17] });
+          return [createGroupNode('Camp Chair', [seat, back, postL, postR, legFL, legFR])];
+        }
+      },
+      {
+        id: 'shelf',
+        title: 'Storage Rack',
+        category: 'furniture',
+        desc: '4-tier industrial steel shelving unit with corner uprights.',
+        build() {
+          const uprights = [
+            ['Post FL', -0.58, 0.23],
+            ['Post FR', 0.58, 0.23],
+            ['Post BL', -0.58, -0.23],
+            ['Post BR', 0.58, -0.23]
+          ].map(([n, x, z]) => createPrimitiveNode(n, 'box', { width: 0.035, height: 1.8, depth: 0.035 }, 'painted_metal', { color: '#475569' }, { position: [x, 0.9, z] }));
+          const tiers = [0.12, 0.64, 1.16, 1.72].map((y, idx) =>
+            createPrimitiveNode(`Shelf Tier ${idx + 1}`, 'box', { width: 1.18, height: 0.025, depth: 0.48 }, 'bare_metal', {}, { position: [0, y, 0] })
+          );
+          return [createGroupNode('Storage Rack', [...uprights, ...tiers])];
+        }
+      },
+      {
+        id: 'doorway',
+        title: 'Doorway Frame',
+        category: 'environment/buildings',
+        desc: 'Modular 2.4m building doorway frame with jambs, header, and threshold.',
+        build() {
+          const jambL = createPrimitiveNode('Left Jamb', 'box', { width: 0.14, height: 2.2, depth: 0.22 }, 'wood', { color: '#6b4c35' }, { position: [-0.52, 1.1, 0] });
+          const jambR = createPrimitiveNode('Right Jamb', 'box', { width: 0.14, height: 2.2, depth: 0.22 }, 'wood', { color: '#6b4c35' }, { position: [0.52, 1.1, 0] });
+          const header = createPrimitiveNode('Header Lintel', 'box', { width: 1.18, height: 0.16, depth: 0.24 }, 'wood', { color: '#5c3f2b' }, { position: [0, 2.28, 0] });
+          const threshold = createPrimitiveNode('Threshold Plate', 'box', { width: 0.9, height: 0.02, depth: 0.22 }, 'bare_metal', {}, { position: [0, 0.01, 0] });
+          return [createGroupNode('Doorway Frame', [jambL, jambR, header, threshold])];
+        }
+      },
+      {
+        id: 'wall',
+        title: 'Wall Section',
+        category: 'environment/buildings',
+        desc: '2.5m modular fortified wall with concrete base, metal cladding, and beams.',
+        build() {
+          const footing = createPrimitiveNode('Concrete Base', 'box', { width: 2.5, height: 0.55, depth: 0.24 }, 'concrete', {}, { position: [0, 0.275, 0] });
+          const panel = createPrimitiveNode('Metal Wall Cladding', 'box', { width: 2.44, height: 1.9, depth: 0.12 }, 'painted_metal', { color: '#475569' }, { position: [0, 1.5, 0] });
+          const postL = createPrimitiveNode('Left Steel Column', 'box', { width: 0.14, height: 2.5, depth: 0.22 }, 'bare_metal', {}, { position: [-1.18, 1.25, 0] });
+          const postR = createPrimitiveNode('Right Steel Column', 'box', { width: 0.14, height: 2.5, depth: 0.22 }, 'bare_metal', {}, { position: [1.18, 1.25, 0] });
+          const cap = createPrimitiveNode('Top Cap Beam', 'box', { width: 2.5, height: 0.1, depth: 0.24 }, 'bare_metal', {}, { position: [0, 2.48, 0] });
+          return [createGroupNode('Fortified Wall Section', [footing, panel, postL, postR, cap])];
+        }
+      },
+      {
+        id: 'barricade',
+        title: 'Road Barricade',
+        category: 'environment/buildings',
+        desc: 'Defensive checkpoint barricade with concrete feet and hazard crossbeam.',
+        build() {
+          const footL = createPrimitiveNode('Foot Left', 'box', { width: 0.24, height: 0.16, depth: 0.7 }, 'concrete', {}, { position: [-0.65, 0.08, 0] });
+          const footR = createPrimitiveNode('Foot Right', 'box', { width: 0.24, height: 0.16, depth: 0.7 }, 'concrete', {}, { position: [0.65, 0.08, 0] });
+          const postL = createPrimitiveNode('Upright Left', 'box', { width: 0.08, height: 0.95, depth: 0.08 }, 'bare_metal', {}, { position: [-0.65, 0.55, 0] });
+          const postR = createPrimitiveNode('Upright Right', 'box', { width: 0.08, height: 0.95, depth: 0.08 }, 'bare_metal', {}, { position: [0.65, 0.55, 0] });
+          const railTop = createPrimitiveNode('Hazard Rail', 'box', { width: 1.6, height: 0.22, depth: 0.04 }, 'plastic', { color: '#eab308', textureType: 'hazard_stripes' }, { position: [0, 0.85, 0.04] });
+          const railLow = createPrimitiveNode('Lower Rail', 'box', { width: 1.5, height: 0.14, depth: 0.04 }, 'painted_metal', { color: '#dc2626' }, { position: [0, 0.48, 0.04] });
+          return [createGroupNode('Road Barricade', [footL, footR, postL, postR, railTop, railLow])];
+        }
+      },
+      {
+        id: 'supply_box',
+        title: 'Tactical Supply Box',
+        category: 'loot',
+        desc: 'Watertight polymer/metal loot case with lid seam, handle, and stencil.',
+        build() {
+          const base = createPrimitiveNode('Case Lower', 'roundedBox', { width: 0.52, height: 0.22, depth: 0.34, radius: 0.02, segments: 3 }, 'plastic', { color: '#3f6212' }, { position: [0, 0.11, 0] });
+          const seam = createPrimitiveNode('Rubber Gasket', 'box', { width: 0.53, height: 0.015, depth: 0.35 }, 'rubber', {}, { position: [0, 0.225, 0] });
+          const lid = createPrimitiveNode('Case Lid', 'roundedBox', { width: 0.52, height: 0.07, depth: 0.34, radius: 0.02, segments: 3 }, 'plastic', { color: '#365314' }, { position: [0, 0.265, 0] });
+          const handle = createPrimitiveNode('Top Carry Handle', 'box', { width: 0.18, height: 0.025, depth: 0.03 }, 'rubber', {}, { position: [0, 0.315, 0] });
+          const label = createPrimitiveNode('Ammo Label', 'plane', { width: 0.26, height: 0.1 }, 'painted_metal', { color: '#1a2e05', textureType: 'label_stencil', labelText: 'LOOT BOX' }, { position: [0, 0.11, 0.172] });
+          return [createGroupNode('Tactical Supply Box', [base, seam, lid, handle, label])];
+        }
+      },
+      {
+        id: 'weapon_placeholder',
+        title: 'Weapon Placeholder',
+        category: 'weapons',
+        desc: 'Modular rifle blockout (+Z barrel forward) for socket and animation testing.',
+        build() {
+          const receiver = createPrimitiveNode('Receiver', 'roundedBox', { width: 0.045, height: 0.09, depth: 0.28, radius: 0.008, segments: 2 }, 'painted_metal', { color: '#1e293b' }, { position: [0, 0.14, 0] });
+          const barrel = createPrimitiveNode('Barrel', 'cylinder', { radiusTop: 0.011, radiusBottom: 0.013, height: 0.42, radialSegments: 16 }, 'bare_metal', { color: '#334155' }, { position: [0, 0.155, 0.34], rotation: [90, 0, 0] });
+          const handguard = createPrimitiveNode('Handguard', 'roundedBox', { width: 0.048, height: 0.058, depth: 0.26, radius: 0.01, segments: 2 }, 'painted_metal', { color: '#334155' }, { position: [0, 0.15, 0.26] });
+          const stock = createPrimitiveNode('Buttstock', 'box', { width: 0.038, height: 0.11, depth: 0.24 }, 'polymer' in MATERIAL_PRESETS ? 'polymer' : 'plastic', { color: '#0f172a' }, { position: [0, 0.125, -0.25] });
+          const grip = createPrimitiveNode('Pistol Grip', 'box', { width: 0.034, height: 0.11, depth: 0.045 }, 'rubber', {}, { position: [0, 0.06, -0.08], rotation: [-16, 0, 0] });
+          const mag = createPrimitiveNode('Magazine', 'box', { width: 0.032, height: 0.16, depth: 0.065 }, 'painted_metal', { color: '#475569' }, { position: [0, 0.04, 0.06], rotation: [10, 0, 0] });
+          return [createGroupNode('Rifle Blockout', [receiver, barrel, handguard, stock, grip, mag])];
+        }
+      }
+    ];
+
+    /* ============================================================================
+       5. APPLICATION STATE, UNDO/REDO HISTORY & AUTOSAVE
+       ============================================================================ */
+    let projectState = {
+      version: '1.0.0',
+      meta: {
+        name: 'Supply Crate',
+        id: 'supply_crate',
+        category: 'props',
+        originMode: 'ground-center',
+        idManuallyEdited: false
+      },
+      lightingPreset: 'studio',
+      snap: {
+        enabled: false,
+        translate: 0.05,
+        rotateDeg: 15,
+        scale: 0.05
+      },
+      nodes: TEMPLATES[0].build()
+    };
+
+    let selectedNodeId = projectState.nodes[0]?.id || null;
+    let activeRightTab = 'inspector';
+    let isPreviewMode = false;
+    let showGrid = true;
+    let showAxes = true;
+
+    const historyUndo = [];
+    const historyRedo = [];
+    let autosaveTimer = null;
+
+    function pushUndoSnapshot() {
+      historyUndo.push(deepClone({
+        meta: projectState.meta,
+        nodes: projectState.nodes
+      }));
+      if (historyUndo.length > MAX_HISTORY) {
+        historyUndo.shift();
+      }
+      historyRedo.length = 0;
+      updateHistoryButtons();
+      scheduleAutosave();
+    }
+
+    function undo() {
+      if (historyUndo.length === 0) return;
+      historyRedo.push(deepClone({
+        meta: projectState.meta,
+        nodes: projectState.nodes
+      }));
+      const prev = historyUndo.pop();
+      projectState.meta = prev.meta;
+      projectState.nodes = prev.nodes;
+      if (!findNodeById(projectState.nodes, selectedNodeId)) {
+        selectedNodeId = projectState.nodes[0]?.id || null;
+      }
+      syncMetaInputs();
+      rebuild3DModel();
+      renderAllUI();
+      updateHistoryButtons();
+      scheduleAutosave();
+      showToast('Undid last change.');
+    }
+
+    function redo() {
+      if (historyRedo.length === 0) return;
+      historyUndo.push(deepClone({
+        meta: projectState.meta,
+        nodes: projectState.nodes
+      }));
+      const next = historyRedo.pop();
+      projectState.meta = next.meta;
+      projectState.nodes = next.nodes;
+      if (!findNodeById(projectState.nodes, selectedNodeId)) {
+        selectedNodeId = projectState.nodes[0]?.id || null;
+      }
+      syncMetaInputs();
+      rebuild3DModel();
+      renderAllUI();
+      updateHistoryButtons();
+      scheduleAutosave();
+      showToast('Redid change.');
+    }
+
+    function updateHistoryButtons() {
+      document.getElementById('btn-undo').disabled = historyUndo.length === 0;
+      document.getElementById('btn-redo').disabled = historyRedo.length === 0;
+    }
+
+    function scheduleAutosave() {
+      clearTimeout(autosaveTimer);
+      autosaveTimer = setTimeout(() => {
+        try {
+          localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({
+            savedAt: Date.now(),
+            project: projectState
+          }));
+        } catch (e) {
+          // Ignore storage quota errors silently
+        }
+      }, 750);
+    }
+
+    /* ============================================================================
+       6. NODE TREE SEARCH & MUTATION HELPERS
+       ============================================================================ */
+    function findNodeById(nodes, id) {
+      if (!id) return null;
+      for (const n of nodes) {
+        if (n.id === id) return n;
+        if (n.type === 'group' && Array.isArray(n.children)) {
+          const found = findNodeById(n.children, id);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+
+    function findParentArrayAndIndex(nodes, id) {
+      for (let i = 0; i < nodes.length; i++) {
+        if (nodes[i].id === id) {
+          return { list: nodes, index: i, parent: null };
+        }
+        if (nodes[i].type === 'group' && Array.isArray(nodes[i].children)) {
+          const res = findParentArrayAndIndex(nodes[i].children, id);
+          if (res) {
+            if (!res.parent) res.parent = nodes[i];
+            return res;
+          }
+        }
+      }
+      return null;
+    }
+
+    function cloneNodeWithNewIds(node) {
+      const copy = deepClone(node);
+      copy.id = uid(copy.type === 'group' ? 'grp' : 'mesh');
+      copy.name = `${copy.name} Copy`;
+      if (copy.type === 'group' && Array.isArray(copy.children)) {
+        copy.children = copy.children.map(cloneNodeWithNewIds);
+      }
+      return copy;
+    }
+
+    function countAllNodes(nodes) {
+      let count = 0;
+      for (const n of nodes) {
+        count++;
+        if (n.type === 'group' && Array.isArray(n.children)) {
+          count += countAllNodes(n.children);
+        }
+      }
+      return count;
+    }
+
+    /* ============================================================================
+       7. THREE.JS SCENE, CAMERAS, LIGHTING, CONTROLS & SELECTION GIZMO
+       ============================================================================ */
+    const canvas = document.getElementById('viewport-canvas');
+    const viewportContainer = document.getElementById('viewport-container');
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0c1016');
+
+    // Cameras (Perspective & Orthographic)
+    let isOrtho = false;
+    const perspCamera = new THREE.PerspectiveCamera(45, 1, 0.02, 200);
+    perspCamera.position.set(2.2, 1.7, 2.5);
+
+    const orthoCamera = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.02, 200);
+    orthoCamera.position.copy(perspCamera.position);
+
+    let activeCamera = perspCamera;
+
+    const orbitControls = new OrbitControls(activeCamera, renderer.domElement);
+    orbitControls.enableDamping = true;
+    orbitControls.dampingFactor = 0.07;
+    orbitControls.target.set(0, 0.45, 0);
+    orbitControls.update();
+
+    const transformControls = new TransformControls(activeCamera, renderer.domElement);
+    transformControls.size = 0.85;
+    scene.add(transformControls);
+
+    // Editor Helpers (NEVER included in GLB export)
+    const gridHelper = new THREE.GridHelper(10, 20, 0x3b82f6, 0x1e293b);
+    gridHelper.material.opacity = 0.45;
+    gridHelper.material.transparent = true;
+    scene.add(gridHelper);
+
+    const axesHelper = new THREE.AxesHelper(1.2);
+    axesHelper.position.y = 0.002;
+    scene.add(axesHelper);
+
+    const selectionBoxHelper = new THREE.BoxHelper(new THREE.Object3D(), 0x38bdf8);
+    selectionBoxHelper.visible = false;
+    scene.add(selectionBoxHelper);
+
+    // Lighting Rig (NEVER included in GLB export)
+    const lightGroup = new THREE.Group();
+    scene.add(lightGroup);
+
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.9);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    keyLight.position.set(3.5, 5.5, 4.0);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.bias = -0.0005;
+
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.65);
+    fillLight.position.set(-3.5, 2.5, -2.5);
+
+    const rimLight = new THREE.DirectionalLight(0xfde68a, 0.45);
+    rimLight.position.set(0, 3.0, -4.5);
+
+    lightGroup.add(hemiLight, keyLight, fillLight, rimLight);
+
+    function applyLightingPreset(preset) {
+      projectState.lightingPreset = preset;
+      if (preset === 'daytime') {
+        scene.background = new THREE.Color('#1d2d3e');
+        hemiLight.color.setHex(0xe0f2fe);
+        hemiLight.groundColor.setHex(0x475569);
+        hemiLight.intensity = 1.25;
+        keyLight.color.setHex(0xfffbeb);
+        keyLight.intensity = 2.1;
+        keyLight.position.set(4.5, 7.5, 3.5);
+        fillLight.color.setHex(0xbae6fd);
+        fillLight.intensity = 0.85;
+        rimLight.intensity = 0.35;
+      } else if (preset === 'nighttime') {
+        scene.background = new THREE.Color('#06080d');
+        hemiLight.color.setHex(0x1e3a8a);
+        hemiLight.groundColor.setHex(0x090d16);
+        hemiLight.intensity = 0.55;
+        keyLight.color.setHex(0x93c5fd);
+        keyLight.intensity = 0.75;
+        keyLight.position.set(-3.0, 5.0, -3.5);
+        fillLight.color.setHex(0xf59e0b); // Warm campfire / flashlight bounce
+        fillLight.intensity = 0.85;
+        fillLight.position.set(2.2, 1.3, 2.6);
+        rimLight.color.setHex(0x38bdf8);
+        rimLight.intensity = 0.5;
+      } else {
+        // Neutral studio
+        scene.background = new THREE.Color('#0c1016');
+        hemiLight.color.setHex(0xdbeafe);
+        hemiLight.groundColor.setHex(0x1e293b);
+        hemiLight.intensity = 0.95;
+        keyLight.color.setHex(0xffffff);
+        keyLight.intensity = 1.55;
+        keyLight.position.set(3.5, 5.5, 4.0);
+        fillLight.color.setHex(0x93c5fd);
+        fillLight.intensity = 0.65;
+        fillLight.position.set(-3.5, 2.5, -2.5);
+        rimLight.color.setHex(0xfde68a);
+        rimLight.intensity = 0.45;
+      }
+    }
+
+    /* ============================================================================
+       8. MODEL ROOT CONSTRUCTION & SYNCHRONIZATION
+       ============================================================================ */
+    const modelRoot = new THREE.Group();
+    scene.add(modelRoot);
+    const object3DByNodeId = new Map();
+
+    function disposeObject3D(obj) {
+      obj.traverse((child) => {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) {
+            child.material.forEach((m) => m.dispose());
+          } else {
+            child.material.dispose();
+          }
+        }
+      });
+    }
+
+    function buildObject3DForNode(node) {
+      let obj;
+      if (node.type === 'group') {
+        obj = new THREE.Group();
+        if (Array.isArray(node.children)) {
+          for (const childNode of node.children) {
+            obj.add(buildObject3DForNode(childNode));
+          }
+        }
+      } else if (node.type === 'imported' && node.geometryData) {
+        const geo = new THREE.BufferGeometry();
+        if (node.geometryData.position) {
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(node.geometryData.position, 3));
+        }
+        if (node.geometryData.normal) {
+          geo.setAttribute('normal', new THREE.Float32BufferAttribute(node.geometryData.normal, 3));
+        }
+        if (node.geometryData.uv) {
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(node.geometryData.uv, 2));
+        }
+        if (node.geometryData.index) {
+          geo.setIndex(node.geometryData.index);
+        }
+        if (!node.geometryData.normal) {
+          geo.computeVertexNormals();
+        }
+        const mat = createMaterialFromNode(node.material);
+        obj = new THREE.Mesh(geo, mat);
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      } else {
+        const geo = createGeometryFromNode(node);
+        const mat = createMaterialFromNode(node.material);
+        obj = new THREE.Mesh(geo, mat);
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+
+      obj.name = node.name || node.id;
+      obj.visible = node.visible !== false;
+      obj.userData = {
+        nodeId: node.id,
+        role: node.metadata?.role || 'solid',
+        notes: node.metadata?.notes || ''
+      };
+
+      const t = node.transform || { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] };
+      obj.position.set(t.position[0] || 0, t.position[1] || 0, t.position[2] || 0);
+      obj.rotation.set(
+        THREE.MathUtils.degToRad(t.rotation[0] || 0),
+        THREE.MathUtils.degToRad(t.rotation[1] || 0),
+        THREE.MathUtils.degToRad(t.rotation[2] || 0)
+      );
+      obj.scale.set(
+        t.scale[0] ?? 1,
+        t.scale[1] ?? 1,
+        t.scale[2] ?? 1
+      );
+
+      object3DByNodeId.set(node.id, obj);
+      return obj;
+    }
+
+    function rebuild3DModel() {
+      transformControls.detach();
+      while (modelRoot.children.length > 0) {
+        const child = modelRoot.children[0];
+        modelRoot.remove(child);
+        disposeObject3D(child);
+      }
+      object3DByNodeId.clear();
+
+      modelRoot.name = projectState.meta.id || 'model';
+      for (const node of projectState.nodes) {
+        modelRoot.add(buildObject3DForNode(node));
+      }
+
+      updateSelectionVisuals();
+      updateViewportHUD();
+    }
+
+    function updateSelectionVisuals() {
+      if (isPreviewMode) {
+        transformControls.detach();
+        selectionBoxHelper.visible = false;
+        return;
+      }
+
+      const node = findNodeById(projectState.nodes, selectedNodeId);
+      const obj = selectedNodeId ? object3DByNodeId.get(selectedNodeId) : null;
+
+      if (node && obj && node.visible !== false) {
+        selectionBoxHelper.setFromObject(obj);
+        selectionBoxHelper.visible = true;
+        if (!node.locked) {
+          transformControls.attach(obj);
+        } else {
+          transformControls.detach();
+        }
+      } else {
+        transformControls.detach();
+        selectionBoxHelper.visible = false;
+      }
+    }
+
+    function updateViewportHUD() {
+      const box = new THREE.Box3().setFromObject(modelRoot);
+      let meshCount = 0;
+      let triCount = 0;
+
+      modelRoot.traverse((obj) => {
+        if (obj.isMesh && obj.visible) {
+          meshCount++;
+          const geo = obj.geometry;
+          if (geo.index) {
+            triCount += Math.round(geo.index.count / 3);
+          } else if (geo.attributes.position) {
+            triCount += Math.round(geo.attributes.position.count / 3);
+          }
+        }
+      });
+
+      const hud = document.getElementById('hud-dimensions');
+      if (box.isEmpty() || meshCount === 0) {
+        hud.innerHTML = `Size: <strong>0.00 × 0.00 × 0.00 m</strong> | Meshes: <strong>0</strong> | Tris: <strong>0</strong>`;
+      } else {
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        hud.innerHTML = `Size: <strong>${size.x.toFixed(2)} × ${size.y.toFixed(2)} × ${size.z.toFixed(2)} m</strong> | Meshes: <strong>${meshCount}</strong> | Tris: <strong>${triCount}</strong>`;
+      }
+    }
+
+    // TransformControls Drag Events -> Sync back to state + Undo
+    transformControls.addEventListener('dragging-changed', (event) => {
+      orbitControls.enabled = !event.value;
+      if (event.value) {
+        pushUndoSnapshot();
+      } else {
+        scheduleAutosave();
+        if (activeRightTab === 'manifest') renderManifestPanel();
+      }
+    });
+
+    transformControls.addEventListener('objectChange', () => {
+      if (!selectedNodeId) return;
+      const node = findNodeById(projectState.nodes, selectedNodeId);
+      const obj = object3DByNodeId.get(selectedNodeId);
+      if (!node || !obj) return;
+
+      node.transform.position = [
+        roundNum(obj.position.x, 4),
+        roundNum(obj.position.y, 4),
+        roundNum(obj.position.z, 4)
+      ];
+      node.transform.rotation = [
+        roundNum(THREE.MathUtils.radToDeg(obj.rotation.x), 2),
+        roundNum(THREE.MathUtils.radToDeg(obj.rotation.y), 2),
+        roundNum(THREE.MathUtils.radToDeg(obj.rotation.z), 2)
+      ];
+      node.transform.scale = [
+        roundNum(Math.max(0.001, obj.scale.x), 4),
+        roundNum(Math.max(0.001, obj.scale.y), 4),
+        roundNum(Math.max(0.001, obj.scale.z), 4)
+      ];
+
+      selectionBoxHelper.setFromObject(obj);
+      updateViewportHUD();
+      syncInspectorTransformInputs(node);
+    });
+
+    // Viewport Click Raycasting for Part Selection
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (isPreviewMode || transformControls.dragging) return;
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 5) return; // Ignore orbit drags
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointerNDC, activeCamera);
+      const intersects = raycaster.intersectObjects(modelRoot.children, true);
+      if (intersects.length > 0) {
+        let hit = intersects[0].object;
+        while (hit && !hit.userData?.nodeId && hit.parent) {
+          hit = hit.parent;
+        }
+        if (hit && hit.userData?.nodeId) {
+          selectNode(hit.userData.nodeId);
+        }
+      } else {
+        selectNode(null);
+      }
+    });
+
+    /* ============================================================================
+       9. CAMERA FOCUS, ORTHO/PERSP TOGGLE & RESIZE LOOP
+       ============================================================================ */
+    function focusCamera(targetObj = null) {
+      const box = new THREE.Box3();
+      if (targetObj) {
+        box.setFromObject(targetObj);
+      } else {
+        box.setFromObject(modelRoot);
+      }
+
+      if (box.isEmpty()) {
+        orbitControls.target.set(0, 0.4, 0);
+        perspCamera.position.set(2.2, 1.7, 2.5);
+        orthoCamera.position.copy(perspCamera.position);
+        orbitControls.update();
+        return;
+      }
+
+      const center = new THREE.Vector3();
+      const size = new THREE.Vector3();
+      box.getCenter(center);
+      box.getSize(size);
+
+      const maxDim = Math.max(size.x, size.y, size.z, 0.25);
+      const distance = maxDim * 2.1;
+      const dir = new THREE.Vector3().subVectors(activeCamera.position, orbitControls.target).normalize();
+      if (dir.lengthSq() < 0.001) dir.set(0.6, 0.5, 0.7).normalize();
+
+      orbitControls.target.copy(center);
+      activeCamera.position.copy(center).addScaledVector(dir, distance);
+
+      if (isOrtho) {
+        const aspect = viewportContainer.clientWidth / Math.max(1, viewportContainer.clientHeight);
+        const halfH = maxDim * 0.85;
+        orthoCamera.left = -halfH * aspect;
+        orthoCamera.right = halfH * aspect;
+        orthoCamera.top = halfH;
+        orthoCamera.bottom = -halfH;
+        orthoCamera.updateProjectionMatrix();
+      }
+      orbitControls.update();
+    }
+
+    function toggleCameraProjection() {
+      isOrtho = !isOrtho;
+      const prevPos = activeCamera.position.clone();
+      const target = orbitControls.target.clone();
+
+      if (isOrtho) {
+        const dist = prevPos.distanceTo(target);
+        const aspect = viewportContainer.clientWidth / Math.max(1, viewportContainer.clientHeight);
+        const halfH = Math.max(0.25, dist * Math.tan(THREE.MathUtils.degToRad(perspCamera.fov * 0.5)));
+        orthoCamera.left = -halfH * aspect;
+        orthoCamera.right = halfH * aspect;
+        orthoCamera.top = halfH;
+        orthoCamera.bottom = -halfH;
+        orthoCamera.position.copy(prevPos);
+        orthoCamera.updateProjectionMatrix();
+        activeCamera = orthoCamera;
+      } else {
+        perspCamera.position.copy(prevPos);
+        perspCamera.updateProjectionMatrix();
+        activeCamera = perspCamera;
+      }
+
+      orbitControls.object = activeCamera;
+      transformControls.camera = activeCamera;
+      orbitControls.target.copy(target);
+      orbitControls.update();
+
+      const btn = document.getElementById('btn-cam-toggle');
+      btn.textContent = isOrtho ? 'Ortho' : 'Persp';
+      btn.classList.toggle('active', isOrtho);
+    }
+
+    function handleViewportResize() {
+      const w = viewportContainer.clientWidth;
+      const h = Math.max(1, viewportContainer.clientHeight);
+      const aspect = w / h;
+
+      perspCamera.aspect = aspect;
+      perspCamera.updateProjectionMatrix();
+
+      const orthoHalfH = (orthoCamera.top - orthoCamera.bottom) * 0.5 || 2;
+      orthoCamera.left = -orthoHalfH * aspect;
+      orthoCamera.right = orthoHalfH * aspect;
+      orthoCamera.updateProjectionMatrix();
+
+      renderer.setSize(w, h, false);
+    }
+
+    const resizeObserver = new ResizeObserver(() => handleViewportResize());
+    resizeObserver.observe(viewportContainer);
+    window.addEventListener('resize', handleViewportResize);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      orbitControls.update();
+      if (selectionBoxHelper.visible && selectedNodeId) {
+        const obj = object3DByNodeId.get(selectedNodeId);
+        if (obj) selectionBoxHelper.setFromObject(obj);
+      }
+      renderer.render(scene, activeCamera);
+    }
+
+    /* ============================================================================
+       10. HIERARCHY & INSPECTOR UI RENDERING
+       ============================================================================ */
+    function selectNode(id) {
+      selectedNodeId = id;
+      updateSelectionVisuals();
+      renderHierarchyPanel();
+      if (activeRightTab === 'inspector') {
+        renderInspectorPanel();
+      }
+    }
+
+    function renderHierarchyPanel() {
+      const container = document.getElementById('hierarchy-container');
+      const totalCount = countAllNodes(projectState.nodes);
+      document.getElementById('lbl-part-count').textContent = `${totalCount} ${totalCount === 1 ? 'part' : 'parts'}`;
+
+      const selectedNode = findNodeById(projectState.nodes, selectedNodeId);
+      document.getElementById('btn-node-rename').disabled = !selectedNode;
+      document.getElementById('btn-node-dup').disabled = !selectedNode;
+      document.getElementById('btn-node-group').disabled = !selectedNode;
+      document.getElementById('btn-node-ungroup').disabled = !selectedNode || selectedNode.type !== 'group';
+      document.getElementById('btn-node-del').disabled = !selectedNode;
+
+      if (projectState.nodes.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <h4>No Parts in Model</h4>
+            <p>Add a primitive, detail part, or start from a template.</p>
+            <div style="display:flex; gap:6px; justify-content:center;">
+              <button class="primary" id="btn-empty-add-box">+ Add Box</button>
+              <button id="btn-empty-templates">Templates</button>
+            </div>
+          </div>
+        `;
+        container.querySelector('#btn-empty-add-box')?.addEventListener('click', () => addNewNode(createPrimitiveNode('Box', 'box')));
+        container.querySelector('#btn-empty-templates')?.addEventListener('click', openTemplatesModal);
+        return;
+      }
+
+      const listEl = document.createElement('div');
+      listEl.className = 'tree-list';
+
+      function buildTreeItems(nodes, depth) {
+        for (const node of nodes) {
+          const item = document.createElement('div');
+          item.className = 'tree-item';
+          if (node.id === selectedNodeId) item.classList.add('selected');
+          if (node.locked) item.classList.add('locked');
+          if (node.visible === false) item.classList.add('hidden-node');
+          item.style.paddingLeft = `${6 + depth * 14}px`;
+
+          const left = document.createElement('div');
+          left.className = 'tree-left';
+
+          if (node.type === 'group') {
+            const toggle = document.createElement('span');
+            toggle.className = 'tree-toggle';
+            toggle.textContent = node.expanded === false ? '▶' : '▼';
+            toggle.title = 'Expand / Collapse Group';
+            toggle.addEventListener('click', (e) => {
+              e.stopPropagation();
+              node.expanded = node.expanded === false ? true : false;
+              renderHierarchyPanel();
+            });
+            left.appendChild(toggle);
+          } else {
+            const spacer = document.createElement('span');
+            spacer.className = 'tree-toggle';
+            spacer.textContent = '';
+            left.appendChild(spacer);
+          }
+
+          const icon = document.createElement('span');
+          icon.className = 'tree-icon';
+          icon.textContent = node.type === 'group' ? '▣' : (node.type === 'imported' ? '◈' : '◆');
+          left.appendChild(icon);
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'tree-name';
+          nameSpan.textContent = node.name;
+          nameSpan.title = `${node.name} (${node.type === 'primitive' ? node.shape : node.type})`;
+          left.appendChild(nameSpan);
+
+          const controls = document.createElement('div');
+          controls.className = 'tree-controls';
+
+          const visBtn = document.createElement('button');
+          visBtn.className = 'tree-mini-btn';
+          visBtn.textContent = node.visible === false ? '◌' : '◉';
+          visBtn.title = node.visible === false ? 'Show Part' : 'Hide Part';
+          visBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            pushUndoSnapshot();
+            node.visible = node.visible === false ? true : false;
+            rebuild3DModel();
+            renderHierarchyPanel();
+            if (activeRightTab === 'inspector') renderInspectorPanel();
+          });
+
+          const lockBtn = document.createElement('button');
+          lockBtn.className = 'tree-mini-btn';
+          lockBtn.textContent = node.locked ? '🔒' : '🔓';
+          lockBtn.title = node.locked ? 'Unlock Part' : 'Lock Part';
+          lockBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            node.locked = !node.locked;
+            updateSelectionVisuals();
+            renderHierarchyPanel();
+            if (activeRightTab === 'inspector') renderInspectorPanel();
+          });
+
+          controls.append(visBtn, lockBtn);
+          item.append(left, controls);
+
+          item.addEventListener('click', () => selectNode(node.id));
+          item.addEventListener('dblclick', () => promptRenameNode(node));
+
+          listEl.appendChild(item);
+
+          if (node.type === 'group' && node.expanded !== false && Array.isArray(node.children)) {
+            buildTreeItems(node.children, depth + 1);
+          }
+        }
+      }
+
+      buildTreeItems(projectState.nodes, 0);
+      container.innerHTML = '';
+      container.appendChild(listEl);
+    }
+
+    function renderInspectorPanel() {
+      const container = document.getElementById('inspector-container');
+      const node = findNodeById(projectState.nodes, selectedNodeId);
+
+      if (!node) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <h4>No Part Selected</h4>
+            <p>Click a part in the 3D viewport or the left Hierarchy panel to inspect its transform, geometry, and PBR material.</p>
+          </div>
+          <div class="section">
+            <div class="section-title">Quick Shortcuts</div>
+            <div style="font-size: 12px; color: var(--text-muted); display:flex; flex-direction:column; gap:5px;">
+              <div><strong>W / E / R</strong> — Move / Rotate / Scale gizmo</div>
+              <div><strong>X</strong> — Toggle World / Local gizmo</div>
+              <div><strong>F</strong> — Focus camera on selected / model</div>
+              <div><strong>P</strong> — Toggle Perspective / Orthographic</div>
+              <div><strong>Ctrl+Z / Ctrl+Y</strong> — Undo / Redo</div>
+              <div><strong>Ctrl+D</strong> — Duplicate selected part</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const t = node.transform;
+      let html = `
+        <div class="section">
+          <div class="section-title">
+            <span>Part Identity</span>
+            <span style="color:var(--text-muted); font-family:var(--font-mono);">${escapeHtml(node.type === 'primitive' ? node.shape : node.type)}</span>
+          </div>
+          <div class="field">
+            <label for="insp-name">Part Name</label>
+            <input type="text" id="insp-name" value="${escapeHtml(node.name)}" />
+          </div>
+          <div style="display:flex; gap:14px; margin-top:6px;">
+            <label style="display:flex; align-items:center; gap:5px; font-size:12px; cursor:pointer;">
+              <input type="checkbox" id="insp-visible" ${node.visible !== false ? 'checked' : ''} /> Visible
+            </label>
+            <label style="display:flex; align-items:center; gap:5px; font-size:12px; cursor:pointer;">
+              <input type="checkbox" id="insp-locked" ${node.locked ? 'checked' : ''} /> Locked
+            </label>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">
+            <span>Transform (Meters / Deg)</span>
+            <div style="display:flex; gap:4px;">
+              <button id="btn-drop-floor" style="padding:2px 6px; font-size:10.5px;" title="Place bottom of this part at Y=0">Floor Y=0</button>
+              <button id="btn-reset-tfm" style="padding:2px 6px; font-size:10.5px;" title="Reset transform">Reset</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Position (m)</label>
+            <div class="form-grid-3">
+              <div class="axis-input"><span class="axis-tag axis-x">X</span><input type="number" step="0.01" id="tfm-px" value="${t.position[0]}" /></div>
+              <div class="axis-input"><span class="axis-tag axis-y">Y</span><input type="number" step="0.01" id="tfm-py" value="${t.position[1]}" /></div>
+              <div class="axis-input"><span class="axis-tag axis-z">Z</span><input type="number" step="0.01" id="tfm-pz" value="${t.position[2]}" /></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Rotation (deg)</label>
+            <div class="form-grid-3">
+              <div class="axis-input"><span class="axis-tag axis-x">X</span><input type="number" step="1" id="tfm-rx" value="${t.rotation[0]}" /></div>
+              <div class="axis-input"><span class="axis-tag axis-y">Y</span><input type="number" step="1" id="tfm-ry" value="${t.rotation[1]}" /></div>
+              <div class="axis-input"><span class="axis-tag axis-z">Z</span><input type="number" step="1" id="tfm-rz" value="${t.rotation[2]}" /></div>
+            </div>
+          </div>
+          <div class="field">
+            <label>Scale</label>
+            <div class="form-grid-3">
+              <div class="axis-input"><span class="axis-tag axis-x">X</span><input type="number" step="0.05" id="tfm-sx" value="${t.scale[0]}" /></div>
+              <div class="axis-input"><span class="axis-tag axis-y">Y</span><input type="number" step="0.05" id="tfm-sy" value="${t.scale[1]}" /></div>
+              <div class="axis-input"><span class="axis-tag axis-z">Z</span><input type="number" step="0.05" id="tfm-sz" value="${t.scale[2]}" /></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Geometry Section for Primitives
+      if (node.type === 'primitive') {
+        html += `<div class="section"><div class="section-title"><span>Geometry Parameters</span></div>${buildGeometryFieldsHTML(node)}</div>`;
+      }
+
+      // Material Section for Meshes (Primitive or Imported)
+      if (node.type === 'primitive' || node.type === 'imported') {
+        const m = node.material || MATERIAL_PRESETS.painted_metal;
+        const presetOptions = Object.entries(MATERIAL_PRESETS)
+          .map(([k, v]) => `<option value="${k}" ${m.preset === k ? 'selected' : ''}>${v.label}</option>`)
+          .join('');
+
+        const texOptions = [
+          ['none', 'None (Solid Color)'],
+          ['wood_grain', 'Wood Grain'],
+          ['brushed_metal', 'Brushed Metal'],
+          ['concrete_noise', 'Concrete Noise'],
+          ['light_wear', 'Light Wear & Scuffs'],
+          ['hazard_stripes', 'Hazard Stripes'],
+          ['vents_grid', 'Louvered Vents Grid'],
+          ['label_stencil', 'Stencil Label Plate']
+        ].map(([val, lbl]) => `<option value="${val}" ${(m.textureType || 'none') === val ? 'selected' : ''}>${lbl}</option>`).join('');
+
+        html += `
+          <div class="section">
+            <div class="section-title"><span>PBR Material & Surface</span></div>
+            <div class="field">
+              <label for="mat-preset">Material Preset</label>
+              <select id="mat-preset">${presetOptions}</select>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label>Base Color</label>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input type="color" id="mat-color" value="${escapeHtml(m.color || '#64748b')}" />
+                  <input type="text" id="mat-color-hex" value="${escapeHtml(m.color || '#64748b')}" style="font-family:var(--font-mono);" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="mat-texture">Surface Texture</label>
+                <select id="mat-texture">${texOptions}</select>
+              </div>
+            </div>
+
+            ${m.textureType === 'label_stencil' ? `
+              <div class="field">
+                <label for="mat-label-text">Stencil Label Text</label>
+                <input type="text" id="mat-label-text" maxlength="18" value="${escapeHtml(m.labelText || 'SUPPLY')}" placeholder="e.g. MEDICAL, AMMO" />
+              </div>
+            ` : ''}
+
+            <div class="field">
+              <label>Roughness <span id="lbl-roughness">${Number(m.roughness ?? 0.5).toFixed(2)}</span></label>
+              <input type="range" id="mat-roughness" min="0" max="1" step="0.01" value="${m.roughness ?? 0.5}" />
+            </div>
+            <div class="field">
+              <label>Metalness <span id="lbl-metalness">${Number(m.metalness ?? 0.5).toFixed(2)}</span></label>
+              <input type="range" id="mat-metalness" min="0" max="1" step="0.01" value="${m.metalness ?? 0.5}" />
+            </div>
+            <div class="field">
+              <label>Opacity <span id="lbl-opacity">${Number(m.opacity ?? 1).toFixed(2)}</span></label>
+              <input type="range" id="mat-opacity" min="0.05" max="1" step="0.01" value="${m.opacity ?? 1}" />
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="mat-uv-u">Texture Scale U</label>
+                <input type="number" id="mat-uv-u" step="0.25" min="0.1" max="20" value="${m.textureScale?.[0] ?? 1}" />
+              </div>
+              <div class="field">
+                <label for="mat-uv-v">Texture Scale V</label>
+                <input type="number" id="mat-uv-v" step="0.25" min="0.1" max="20" value="${m.textureScale?.[1] ?? 1}" />
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Game Metadata Section
+      const meta = node.metadata || { role: 'solid', notes: '' };
+      html += `
+        <div class="section">
+          <div class="section-title"><span>Game Metadata (Exported)</span></div>
+          <div class="field">
+            <label for="meta-role">Part Role</label>
+            <select id="meta-role">
+              <option value="solid" ${meta.role === 'solid' ? 'selected' : ''}>Visual Solid Mesh</option>
+              <option value="collider_hint" ${meta.role === 'collider_hint' ? 'selected' : ''}>Collision Proxy Hint</option>
+              <option value="socket" ${meta.role === 'socket' ? 'selected' : ''}>Attachment / Grip Socket</option>
+              <option value="decal" ${meta.role === 'decal' ? 'selected' : ''}>Surface Decal / Label</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="meta-notes">Custom Tag / Notes</label>
+            <input type="text" id="meta-notes" value="${escapeHtml(meta.notes || '')}" placeholder="e.g. muzzle_point, door_hinge" />
+          </div>
+        </div>
+      `;
+
+      container.innerHTML = html;
+      bindInspectorEvents(node);
+    }
+
+    function buildGeometryFieldsHTML(node) {
+      const p = node.params || {};
+      switch (node.shape) {
+        case 'box':
+          return `
+            <div class="form-grid-3">
+              <div class="field"><label>Width (X)</label><input type="number" data-param="width" step="0.02" min="0.002" value="${p.width}" /></div>
+              <div class="field"><label>Height (Y)</label><input type="number" data-param="height" step="0.02" min="0.002" value="${p.height}" /></div>
+              <div class="field"><label>Depth (Z)</label><input type="number" data-param="depth" step="0.02" min="0.002" value="${p.depth}" /></div>
+            </div>
+            <div class="form-grid-3">
+              <div class="field"><label>Seg X</label><input type="number" data-param="widthSegments" step="1" min="1" max="32" value="${p.widthSegments}" /></div>
+              <div class="field"><label>Seg Y</label><input type="number" data-param="heightSegments" step="1" min="1" max="32" value="${p.heightSegments}" /></div>
+              <div class="field"><label>Seg Z</label><input type="number" data-param="depthSegments" step="1" min="1" max="32" value="${p.depthSegments}" /></div>
+            </div>
+          `;
+        case 'roundedBox':
+          return `
+            <div class="form-grid-3">
+              <div class="field"><label>Width (X)</label><input type="number" data-param="width" step="0.02" min="0.005" value="${p.width}" /></div>
+              <div class="field"><label>Height (Y)</label><input type="number" data-param="height" step="0.02" min="0.005" value="${p.height}" /></div>
+              <div class="field"><label>Depth (Z)</label><input type="number" data-param="depth" step="0.02" min="0.005" value="${p.depth}" /></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field"><label>Bevel Radius</label><input type="number" data-param="radius" step="0.005" min="0.001" value="${p.radius}" /></div>
+              <div class="field"><label>Smoothness</label><input type="number" data-param="segments" step="1" min="1" max="10" value="${p.segments}" /></div>
+            </div>
+          `;
+        case 'cylinder':
+          return `
+            <div class="form-grid-3">
+              <div class="field"><label>Top Rad</label><input type="number" data-param="radiusTop" step="0.01" min="0" value="${p.radiusTop}" /></div>
+              <div class="field"><label>Bot Rad</label><input type="number" data-param="radiusBottom" step="0.01" min="0" value="${p.radiusBottom}" /></div>
+              <div class="field"><label>Height</label><input type="number" data-param="height" step="0.02" min="0.002" value="${p.height}" /></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field"><label>Radial Segs</label><input type="number" data-param="radialSegments" step="1" min="3" max="64" value="${p.radialSegments}" /></div>
+              <div class="field" style="justify-content:flex-end;">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                  <input type="checkbox" data-param-bool="openEnded" ${p.openEnded ? 'checked' : ''} /> Open Ended
+                </label>
+              </div>
+            </div>
+          `;
+        case 'cone':
+          return `
+            <div class="form-grid-3">
+              <div class="field"><label>Radius</label><input type="number" data-param="radius" step="0.01" min="0.002" value="${p.radius}" /></div>
+              <div class="field"><label>Height</label><input type="number" data-param="height" step="0.02" min="0.002" value="${p.height}" /></div>
+              <div class="field"><label>Segments</label><input type="number" data-param="radialSegments" step="1" min="3" max="64" value="${p.radialSegments}" /></div>
+            </div>
+          `;
+        case 'sphere':
+          return `
+            <div class="form-grid-3">
+              <div class="field"><label>Radius</label><input type="number" data-param="radius" step="0.01" min="0.002" value="${p.radius}" /></div>
+              <div class="field"><label>Width Seg</label><input type="number" data-param="widthSegments" step="2" min="6" max="64" value="${p.widthSegments}" /></div>
+              <div class="field"><label>Height Seg</label><input type="number" data-param="heightSegments" step="2" min="4" max="48" value="${p.heightSegments}" /></div>
+            </div>
+          `;
+        case 'capsule':
+          return `
+            <div class="form-grid-2">
+              <div class="field"><label>Radius</label><input type="number" data-param="radius" step="0.01" min="0.002" value="${p.radius}" /></div>
+              <div class="field"><label>Shaft Length</label><input type="number" data-param="length" step="0.02" min="0.002" value="${p.length}" /></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field"><label>Cap Segs</label><input type="number" data-param="capSegments" step="1" min="2" max="24" value="${p.capSegments}" /></div>
+              <div class="field"><label>Radial Segs</label><input type="number" data-param="radialSegments" step="1" min="4" max="48" value="${p.radialSegments}" /></div>
+            </div>
+          `;
+        case 'plane':
+          return `
+            <div class="form-grid-2">
+              <div class="field"><label>Width</label><input type="number" data-param="width" step="0.02" min="0.002" value="${p.width}" /></div>
+              <div class="field"><label>Height</label><input type="number" data-param="height" step="0.02" min="0.002" value="${p.height}" /></div>
+            </div>
+          `;
+        case 'torus':
+          return `
+            <div class="form-grid-3">
+              <div class="field"><label>Ring Rad</label><input type="number" data-param="radius" step="0.01" min="0.005" value="${p.radius}" /></div>
+              <div class="field"><label>Tube Rad</label><input type="number" data-param="tube" step="0.005" min="0.002" value="${p.tube}" /></div>
+              <div class="field"><label>Arc (deg)</label><input type="number" data-param="arcDeg" step="15" min="10" max="360" value="${p.arcDeg}" /></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field"><label>Tube Segs</label><input type="number" data-param="radialSegments" step="1" min="4" max="48" value="${p.radialSegments}" /></div>
+              <div class="field"><label>Ring Segs</label><input type="number" data-param="tubularSegments" step="2" min="6" max="96" value="${p.tubularSegments}" /></div>
+            </div>
+          `;
+        case 'extrude2d':
+          return `
+            <div class="form-grid-2">
+              <div class="field">
+                <label>2D Profile Preset</label>
+                <select id="extrude-profile-preset">
+                  <option value="l_beam" ${p.profile === 'l_beam' ? 'selected' : ''}>L-Bracket / Trim</option>
+                  <option value="t_beam" ${p.profile === 't_beam' ? 'selected' : ''}>T-Beam</option>
+                  <option value="chamfer_plate" ${p.profile === 'chamfer_plate' ? 'selected' : ''}>Chamfered Plate</option>
+                  <option value="gusset" ${p.profile === 'gusset' ? 'selected' : ''}>Triangular Gusset</option>
+                  <option value="arch" ${p.profile === 'arch' ? 'selected' : ''}>Arch Frame</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Extrude Depth (m)</label>
+                <input type="number" data-param="depth" step="0.02" min="0.004" value="${p.depth}" />
+              </div>
+            </div>
+            <div class="field">
+              <label>2D Polygon Vertices (x,y; meters)</label>
+              <textarea id="extrude-points" rows="2" style="font-family:var(--font-mono);font-size:11px;">${escapeHtml(p.pointsText)}</textarea>
+            </div>
+            <div class="form-grid-2">
+              <div class="field" style="justify-content:center;">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                  <input type="checkbox" data-param-bool="bevelEnabled" ${p.bevelEnabled ? 'checked' : ''} /> Edge Bevel
+                </label>
+              </div>
+              <div class="field">
+                <label>Bevel Size</label>
+                <input type="number" data-param="bevelSize" step="0.002" min="0" max="0.1" value="${p.bevelSize}" />
+              </div>
+            </div>
+          `;
+        default:
+          return '';
+      }
+    }
+
+    function syncInspectorTransformInputs(node) {
+      if (!node || activeRightTab !== 'inspector') return;
+      const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) el.value = val;
+      };
+      setVal('tfm-px', node.transform.position[0]);
+      setVal('tfm-py', node.transform.position[1]);
+      setVal('tfm-pz', node.transform.position[2]);
+      setVal('tfm-rx', node.transform.rotation[0]);
+      setVal('tfm-ry', node.transform.rotation[1]);
+      setVal('tfm-rz', node.transform.rotation[2]);
+      setVal('tfm-sx', node.transform.scale[0]);
+      setVal('tfm-sy', node.transform.scale[1]);
+      setVal('tfm-sz', node.transform.scale[2]);
+    }
+
+    function bindInspectorEvents(node) {
+      const container = document.getElementById('inspector-container');
+
+      container.querySelector('#insp-name')?.addEventListener('change', (e) => {
+        pushUndoSnapshot();
+        node.name = e.target.value.trim() || 'Unnamed Part';
+        const obj = object3DByNodeId.get(node.id);
+        if (obj) obj.name = node.name;
+        renderHierarchyPanel();
+      });
+
+      container.querySelector('#insp-visible')?.addEventListener('change', (e) => {
+        pushUndoSnapshot();
+        node.visible = e.target.checked;
+        rebuild3DModel();
+        renderHierarchyPanel();
+      });
+
+      container.querySelector('#insp-locked')?.addEventListener('change', (e) => {
+        node.locked = e.target.checked;
+        updateSelectionVisuals();
+        renderHierarchyPanel();
+      });
+
+      // Transform numeric inputs
+      const tfmBindings = [
+        ['tfm-px', 'position', 0], ['tfm-py', 'position', 1], ['tfm-pz', 'position', 2],
+        ['tfm-rx', 'rotation', 0], ['tfm-ry', 'rotation', 1], ['tfm-rz', 'rotation', 2],
+        ['tfm-sx', 'scale', 0],    ['tfm-sy', 'scale', 1],    ['tfm-sz', 'scale', 2]
+      ];
+      for (const [elId, prop, idx] of tfmBindings) {
+        const inp = container.querySelector(`#${elId}`);
+        if (!inp) continue;
+        inp.addEventListener('focus', () => pushUndoSnapshot());
+        inp.addEventListener('input', () => {
+          let val = parseFloat(inp.value);
+          if (!Number.isFinite(val)) return;
+          if (prop === 'scale' && Math.abs(val) < 0.001) val = 0.001;
+          node.transform[prop][idx] = val;
+          const obj = object3DByNodeId.get(node.id);
+          if (obj) {
+            obj.position.set(...node.transform.position);
+            obj.rotation.set(
+              THREE.MathUtils.degToRad(node.transform.rotation[0]),
+              THREE.MathUtils.degToRad(node.transform.rotation[1]),
+              THREE.MathUtils.degToRad(node.transform.rotation[2])
+            );
+            obj.scale.set(...node.transform.scale);
+            selectionBoxHelper.setFromObject(obj);
+          }
+          updateViewportHUD();
+          scheduleAutosave();
+        });
+      }
+
+      container.querySelector('#btn-reset-tfm')?.addEventListener('click', () => {
+        pushUndoSnapshot();
+        node.transform = { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] };
+        rebuild3DModel();
+        renderInspectorPanel();
+      });
+
+      container.querySelector('#btn-drop-floor')?.addEventListener('click', () => {
+        const obj = object3DByNodeId.get(node.id);
+        if (!obj) return;
+        pushUndoSnapshot();
+        const box = new THREE.Box3().setFromObject(obj);
+        if (!box.isEmpty()) {
+          node.transform.position[1] = roundNum(node.transform.position[1] - box.min.y, 4);
+          rebuild3DModel();
+          renderInspectorPanel();
+        }
+      });
+
+      // Geometry parameter inputs
+      container.querySelectorAll('[data-param]').forEach((inp) => {
+        const key = inp.getAttribute('data-param');
+        inp.addEventListener('focus', () => pushUndoSnapshot());
+        inp.addEventListener('input', () => {
+          const val = parseFloat(inp.value);
+          if (!Number.isFinite(val)) return;
+          node.params[key] = val;
+          rebuild3DModel();
+          scheduleAutosave();
+        });
+      });
+
+      container.querySelectorAll('[data-param-bool]').forEach((chk) => {
+        const key = chk.getAttribute('data-param-bool');
+        chk.addEventListener('change', () => {
+          pushUndoSnapshot();
+          node.params[key] = chk.checked;
+          rebuild3DModel();
+          scheduleAutosave();
+        });
+      });
+
+      container.querySelector('#extrude-profile-preset')?.addEventListener('change', (e) => {
+        pushUndoSnapshot();
+        const prof = e.target.value;
+        node.params.profile = prof;
+        if (EXTRUDE_PROFILES[prof]) {
+          node.params.pointsText = EXTRUDE_PROFILES[prof];
+        }
+        rebuild3DModel();
+        renderInspectorPanel();
+      });
+
+      container.querySelector('#extrude-points')?.addEventListener('change', (e) => {
+        pushUndoSnapshot();
+        node.params.pointsText = e.target.value;
+        rebuild3DModel();
+      });
+
+      // Material controls
+      container.querySelector('#mat-preset')?.addEventListener('change', (e) => {
+        const presetKey = e.target.value;
+        const preset = MATERIAL_PRESETS[presetKey];
+        if (!preset) return;
+        pushUndoSnapshot();
+        node.material = {
+          ...node.material,
+          preset: presetKey,
+          color: preset.color,
+          roughness: preset.roughness,
+          metalness: preset.metalness,
+          opacity: preset.opacity,
+          textureType: preset.textureType
+        };
+        rebuild3DModel();
+        renderInspectorPanel();
+      });
+
+      const applyMatChange = () => {
+        const obj = object3DByNodeId.get(node.id);
+        if (obj && obj.isMesh) {
+          if (obj.material) obj.material.dispose();
+          obj.material = createMaterialFromNode(node.material);
+        }
+        scheduleAutosave();
+      };
+
+      const colorPicker = container.querySelector('#mat-color');
+      const colorHex = container.querySelector('#mat-color-hex');
+      colorPicker?.addEventListener('focus', () => pushUndoSnapshot());
+      colorPicker?.addEventListener('input', (e) => {
+        node.material.color = e.target.value;
+        if (colorHex) colorHex.value = e.target.value;
+        applyMatChange();
+      });
+      colorHex?.addEventListener('change', (e) => {
+        const v = e.target.value.trim();
+        if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+          pushUndoSnapshot();
+          node.material.color = v;
+          if (colorPicker) colorPicker.value = v;
+          applyMatChange();
+        }
+      });
+
+      container.querySelector('#mat-texture')?.addEventListener('change', (e) => {
+        pushUndoSnapshot();
+        node.material.textureType = e.target.value;
+        rebuild3DModel();
+        renderInspectorPanel();
+      });
+
+      container.querySelector('#mat-label-text')?.addEventListener('input', (e) => {
+        node.material.labelText = e.target.value;
+        applyMatChange();
+      });
+
+      const bindSlider = (id, lblId, prop) => {
+        const s = container.querySelector(`#${id}`);
+        const l = container.querySelector(`#${lblId}`);
+        if (!s) return;
+        s.addEventListener('pointerdown', () => pushUndoSnapshot());
+        s.addEventListener('input', () => {
+          const val = parseFloat(s.value);
+          node.material[prop] = val;
+          if (l) l.textContent = val.toFixed(2);
+          applyMatChange();
+        });
+      };
+      bindSlider('mat-roughness', 'lbl-roughness', 'roughness');
+      bindSlider('mat-metalness', 'lbl-metalness', 'metalness');
+      bindSlider('mat-opacity', 'lbl-opacity', 'opacity');
+
+      const uvU = container.querySelector('#mat-uv-u');
+      const uvV = container.querySelector('#mat-uv-v');
+      uvU?.addEventListener('change', () => {
+        pushUndoSnapshot();
+        node.material.textureScale = [clamp(parseFloat(uvU.value) || 1, 0.1, 20), node.material.textureScale?.[1] ?? 1];
+        applyMatChange();
+      });
+      uvV?.addEventListener('change', () => {
+        pushUndoSnapshot();
+        node.material.textureScale = [node.material.textureScale?.[0] ?? 1, clamp(parseFloat(uvV.value) || 1, 0.1, 20)];
+        applyMatChange();
+      });
+
+      // Metadata controls
+      container.querySelector('#meta-role')?.addEventListener('change', (e) => {
+        pushUndoSnapshot();
+        if (!node.metadata) node.metadata = {};
+        node.metadata.role = e.target.value;
+        const obj = object3DByNodeId.get(node.id);
+        if (obj) obj.userData.role = e.target.value;
+      });
+
+      container.querySelector('#meta-notes')?.addEventListener('change', (e) => {
+        pushUndoSnapshot();
+        if (!node.metadata) node.metadata = {};
+        node.metadata.notes = e.target.value;
+        const obj = object3DByNodeId.get(node.id);
+        if (obj) obj.userData.notes = e.target.value;
+      });
+    }
+
+    /* ============================================================================
+       11. VALIDATION, MANIFEST GENERATION & BINARY GLB EXPORT
+       ============================================================================ */
+    function getDestinationPath() {
+      const cat = VALID_CATEGORIES.includes(projectState.meta.category) ? projectState.meta.category : 'props';
+      const id = projectState.meta.id || 'untitled_model';
+      const folder = cat === 'environment/buildings' ? 'environment' : cat;
+      return `assets/generated/models/${folder}/${id}.glb`;
+    }
+
+    function generateManifestSnippet() {
+      const cat = projectState.meta.category === 'environment/buildings'
+        ? 'environment'
+        : projectState.meta.category || 'props';
+      const id = projectState.meta.id || 'untitled_model';
+      const path = getDestinationPath();
+      const obj = {
+        [cat]: {
+          [id]: {
+            path,
+            scale: 1,
+            position: [0, 0, 0],
+            rotationDegrees: [0, 0, 0]
+          }
+        }
+      };
+      // Format cleanly to match exact game manifest shape
+      const inner = JSON.stringify(obj[cat], null, 2)
+        .split('\n')
+        .map((line, i) => (i === 0 ? line : '  ' + line))
+        .join('\n');
+      return `"${cat}": ${inner}`;
+    }
+
+    function validateModelForExport() {
+      const checks = [];
+      const nameOk = String(projectState.meta.name || '').trim().length > 0;
+      checks.push({
+        ok: nameOk,
+        label: nameOk ? `Model name set ("${projectState.meta.name.trim()}")` : 'Model name is required.'
+      });
+
+      const id = String(projectState.meta.id || '');
+      const idOk = /^[a-z0-9][a-z0-9_-]*$/.test(id);
+      checks.push({
+        ok: idOk,
+        label: idOk ? `Stable ID valid ("${id}")` : 'Stable ID must use lowercase letters, numbers, or underscores.'
+      });
+
+      let visibleMeshes = 0;
+      let finiteTransformsOk = true;
+      let nonZeroDimsOk = true;
+
+      function inspectNode(n) {
+        const t = n.transform;
+        if (!t || !Array.isArray(t.position) || !Array.isArray(t.rotation) || !Array.isArray(t.scale)) {
+          finiteTransformsOk = false;
+        } else {
+          const allNums = [...t.position, ...t.rotation, ...t.scale];
+          if (allNums.some((v) => !Number.isFinite(v))) finiteTransformsOk = false;
+          if (t.scale.some((s) => Math.abs(s) < 1e-5)) nonZeroDimsOk = false;
+        }
+
+        if (n.type === 'primitive' && n.params) {
+          for (const [k, v] of Object.entries(n.params)) {
+            if (typeof v === 'number') {
+              if (!Number.isFinite(v)) finiteTransformsOk = false;
+              if (['width', 'height', 'depth', 'radius', 'length', 'tube'].includes(k) && v <= 0) {
+                nonZeroDimsOk = false;
+              }
+            }
+          }
+        }
+
+        if (n.visible !== false) {
+          if (n.type === 'primitive' || n.type === 'imported') {
+            visibleMeshes++;
+          } else if (n.type === 'group' && Array.isArray(n.children)) {
+            n.children.forEach(inspectNode);
+          }
+        }
+      }
+
+      projectState.nodes.forEach(inspectNode);
+
+      checks.push({
+        ok: visibleMeshes > 0,
+        label: visibleMeshes > 0 ? `Contains ${visibleMeshes} visible mesh part(s)` : 'Model must contain at least one visible mesh.'
+      });
+
+      checks.push({
+        ok: finiteTransformsOk && nonZeroDimsOk,
+        label: (finiteTransformsOk && nonZeroDimsOk)
+          ? 'All transforms & dimensions are finite and non-zero'
+          : 'Invalid zero or non-finite transform/dimension detected.'
+      });
+
+      return {
+        valid: checks.every((c) => c.ok),
+        checks
+      };
+    }
+
+    function renderManifestPanel() {
+      const container = document.getElementById('manifest-container');
+      const validation = validateModelForExport();
+      const destPath = getDestinationPath();
+      const snippet = generateManifestSnippet();
+
+      const checksHtml = validation.checks
+        .map((c) => `<div class="check-item ${c.ok ? 'ok' : 'err'}"><span>${c.ok ? '✓' : '✕'}</span><span>${escapeHtml(c.label)}</span></div>`)
+        .join('');
+
+      container.innerHTML = `
+        <div class="section">
+          <div class="section-title"><span>Pre-Export Validation</span></div>
+          <div class="check-list">${checksHtml}</div>
+          <button id="btn-panel-export-glb" class="success" style="width:100%; padding:8px;" ${validation.valid ? '' : 'disabled'}>
+            Download Binary GLB (${escapeHtml(projectState.meta.id || 'model')}.glb)
+          </button>
+        </div>
+
+        <div class="section">
+          <div class="section-title"><span>Game Asset Destination</span></div>
+          <div class="field">
+            <label>Recommended Project Path</label>
+            <div class="code-box" style="color:#93c5fd;">${escapeHtml(destPath)}</div>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">
+            Origin Mode: <strong>${escapeHtml(projectState.meta.originMode)}</strong> · Units: <strong>Meters</strong> · Up: <strong>+Y</strong> · Forward: <strong>+Z</strong>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">
+            <span>Asset Manifest Snippet</span>
+            <button id="btn-copy-manifest" style="padding:2px 8px; font-size:11px;">Copy Snippet</button>
+          </div>
+          <div class="code-box" id="manifest-code-box">${escapeHtml(snippet)}</div>
+        </div>
+      `;
+
+      container.querySelector('#btn-copy-manifest')?.addEventListener('click', () => {
+        copyTextToClipboard(snippet);
+      });
+
+      container.querySelector('#btn-panel-export-glb')?.addEventListener('click', () => {
+        exportModelToGLB();
+      });
+    }
+
+    function buildCleanExportGroup() {
+      const exportRoot = new THREE.Group();
+      exportRoot.name = projectState.meta.id || 'survival_asset';
+
+      function buildExportNode(node) {
+        if (node.visible === false) return null;
+
+        let obj;
+        if (node.type === 'group') {
+          obj = new THREE.Group();
+          if (Array.isArray(node.children)) {
+            for (const child of node.children) {
+              const childObj = buildExportNode(child);
+              if (childObj) obj.add(childObj);
+            }
+          }
+          if (obj.children.length === 0) return null;
+        } else if (node.type === 'imported' && node.geometryData) {
+          const geo = new THREE.BufferGeometry();
+          if (node.geometryData.position) {
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(node.geometryData.position, 3));
+          }
+          if (node.geometryData.normal) {
+            geo.setAttribute('normal', new THREE.Float32BufferAttribute(node.geometryData.normal, 3));
+          }
+          if (node.geometryData.uv) {
+            geo.setAttribute('uv', new THREE.Float32BufferAttribute(node.geometryData.uv, 2));
+          }
+          if (node.geometryData.index) {
+            geo.setIndex(node.geometryData.index);
+          }
+          if (!node.geometryData.normal) geo.computeVertexNormals();
+          obj = new THREE.Mesh(geo, createMaterialFromNode(node.material));
+        } else {
+          obj = new THREE.Mesh(createGeometryFromNode(node), createMaterialFromNode(node.material));
+        }
+
+        obj.name = node.name || node.id;
+        obj.userData = {
+          role: node.metadata?.role || 'solid',
+          ...(node.metadata?.notes ? { notes: node.metadata.notes } : {})
+        };
+
+        const t = node.transform;
+        obj.position.set(t.position[0], t.position[1], t.position[2]);
+        obj.rotation.set(
+          THREE.MathUtils.degToRad(t.rotation[0]),
+          THREE.MathUtils.degToRad(t.rotation[1]),
+          THREE.MathUtils.degToRad(t.rotation[2])
+        );
+        obj.scale.set(t.scale[0], t.scale[1], t.scale[2]);
+        return obj;
+      }
+
+      const contentHolder = new THREE.Group();
+      contentHolder.name = `${projectState.meta.id}_hierarchy`;
+
+      for (const n of projectState.nodes) {
+        const built = buildExportNode(n);
+        if (built) contentHolder.add(built);
+      }
+
+      contentHolder.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(contentHolder);
+
+      if (!box.isEmpty()) {
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+        if (projectState.meta.originMode === 'ground-center') {
+          contentHolder.position.set(-center.x, -box.min.y, -center.z);
+        } else if (projectState.meta.originMode === 'center') {
+          contentHolder.position.set(-center.x, -center.y, -center.z);
+        }
+      }
+
+      exportRoot.add(contentHolder);
+      exportRoot.updateMatrixWorld(true);
+      return exportRoot;
+    }
+
+    async function exportModelToGLB() {
+      const validation = validateModelForExport();
+      if (!validation.valid) {
+        const firstErr = validation.checks.find((c) => !c.ok)?.label || 'Model validation failed.';
+        switchRightTab('manifest');
+        showToast(`Export blocked: ${firstErr}`, 'error', 5000);
+        return;
+      }
+
+      let exportGroup = null;
+      try {
+        exportGroup = buildCleanExportGroup();
+        const exporter = new GLTFExporter();
+        const result = await exporter.parseAsync(exportGroup, {
+          binary: true,
+          onlyVisible: true,
+          includeCustomExtensions: false
+        });
+
+        if (!(result instanceof ArrayBuffer) || result.byteLength === 0) {
+          throw new Error('GLTFExporter produced an empty binary buffer.');
+        }
+
+        const filename = `${projectState.meta.id || 'model'}.glb`;
+        const blob = new Blob([result], { type: 'model/gltf-binary' });
+        const category = projectState.meta.category === 'environment/buildings'
+          ? 'environment'
+          : projectState.meta.category || 'props';
+        const savedPath = await saveGeneratedFile(['models', category], filename, blob);
+        if (!savedPath) triggerFileDownload(blob, filename);
+        const destination = savedPath || `Download the file into assets/generated/models/${category}/`;
+        showToast(`Exported ${filename} to ${savedPath || destination} (${(result.byteLength / 1024).toFixed(1)} KB).`, 'success', 5500);
+      } catch (err) {
+        console.error('GLB Export Error:', err);
+        showToast(`GLB export failed: ${err.message || err}`, 'error', 6000);
+      } finally {
+        if (exportGroup) {
+          disposeObject3D(exportGroup);
+        }
+      }
+    }
+
+    function triggerFileDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /* ============================================================================
+       12. PROJECT SAVE/LOAD (JSON) & GLB/GLTF IMPORT
+       ============================================================================ */
+    async function saveProjectJSON() {
+      try {
+        const filename = `${projectState.meta.id || 'project'}.modelproj.json`;
+        const json = JSON.stringify(projectState, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const savedPath = await saveGeneratedFile(['projects'], filename, blob);
+        if (!savedPath) triggerFileDownload(blob, filename);
+        showToast(savedPath
+          ? `Saved project file to ${savedPath}`
+          : `Downloaded ${filename}; move it to assets/generated/projects/`, 'success');
+      } catch (err) {
+        showToast(`Failed to save project JSON: ${err.message}`, 'error');
+      }
+    }
+
+    function loadProjectJSONFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.nodes) || !parsed.meta) {
+            throw new Error('File is not a valid FORGE3D model project JSON.');
+          }
+          pushUndoSnapshot();
+          projectState = {
+            version: parsed.version || '1.0.0',
+            meta: {
+              name: String(parsed.meta.name || 'Imported Project'),
+              id: slugifyId(parsed.meta.id || parsed.meta.name || 'imported_project'),
+              category: VALID_CATEGORIES.includes(parsed.meta.category) ? parsed.meta.category : 'props',
+              originMode: ['ground-center', 'center', 'authored'].includes(parsed.meta.originMode) ? parsed.meta.originMode : 'ground-center',
+              idManuallyEdited: Boolean(parsed.meta.idManuallyEdited)
+            },
+            lightingPreset: parsed.lightingPreset || 'studio',
+            snap: parsed.snap || { enabled: false, translate: 0.05, rotateDeg: 15, scale: 0.05 },
+            nodes: parsed.nodes
+          };
+          selectedNodeId = projectState.nodes[0]?.id || null;
+          applyLightingPreset(projectState.lightingPreset);
+          syncMetaInputs();
+          rebuild3DModel();
+          renderAllUI();
+          focusCamera();
+          showToast(`Loaded project "${projectState.meta.name}".`, 'success');
+        } catch (err) {
+          showToast(`Project load error: ${err.message}`, 'error', 5500);
+        }
+      };
+      reader.onerror = () => showToast('Failed to read selected JSON file.', 'error');
+      reader.readAsText(file);
+    }
+
+    function importGLTFFile(file) {
+      if (!file) return;
+      const ext = file.name.split('.').pop()?.toLowerCase();
+      if (ext !== 'glb' && ext !== 'gltf') {
+        showToast(`Unsupported format ".${ext}". Please choose a .glb or self-contained .gltf file.`, 'error', 5000);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const loader = new GLTFLoader();
+        loader.parse(
+          reader.result,
+          '',
+          (gltf) => {
+            try {
+              const importedNodes = convertGLTFSceneToNodes(gltf.scene, file.name.replace(/\.[^/.]+$/, ''));
+              if (importedNodes.length === 0) {
+                throw new Error('No mesh geometry found inside the imported file.');
+              }
+              pushUndoSnapshot();
+              const wrapper = importedNodes.length === 1
+                ? importedNodes[0]
+                : createGroupNode(file.name.replace(/\.[^/.]+$/, ''), importedNodes);
+
+              projectState.nodes.push(wrapper);
+              selectedNodeId = wrapper.id;
+              rebuild3DModel();
+              renderAllUI();
+              focusCamera(object3DByNodeId.get(wrapper.id));
+              showToast(`Imported "${file.name}" (${importedNodes.length} mesh node(s)).`, 'success');
+            } catch (err) {
+              showToast(`Import conversion error: ${err.message}`, 'error', 5500);
+            }
+          },
+          (err) => {
+            console.error('GLTFLoader Error:', err);
+            const hint = ext === 'gltf'
+              ? ' Separate .gltf files referencing external .bin/image files cannot be loaded from a single file—use binary .glb instead.'
+              : '';
+            showToast(`Failed to parse ${file.name}.${hint}`, 'error', 6500);
+          }
+        );
+      };
+      reader.onerror = () => showToast('Could not read the selected 3D file.', 'error');
+      reader.readAsArrayBuffer(file);
+    }
+
+    function convertGLTFSceneToNodes(rootObj, baseLabel) {
+      rootObj.updateMatrixWorld(true);
+      const meshes = [];
+
+      rootObj.traverse((child) => {
+        if (child.isMesh && child.geometry) {
+          const clonedGeo = child.geometry.clone();
+          clonedGeo.applyMatrix4(child.matrixWorld);
+
+          const posAttr = clonedGeo.attributes.position;
+          if (!posAttr || posAttr.count === 0) return;
+
+          const normAttr = clonedGeo.attributes.normal;
+          const uvAttr = clonedGeo.attributes.uv;
+          const indexAttr = clonedGeo.index;
+
+          const srcMat = Array.isArray(child.material) ? child.material[0] : child.material;
+          const hexColor = srcMat?.color ? `#${srcMat.color.getHexString()}` : '#94a3b8';
+
+          meshes.push({
+            id: uid('imp'),
+            name: child.name || `${baseLabel}_${meshes.length + 1}`,
+            type: 'imported',
+            visible: true,
+            locked: false,
+            geometryData: {
+              position: Array.from(posAttr.array),
+              normal: normAttr ? Array.from(normAttr.array) : null,
+              uv: uvAttr ? Array.from(uvAttr.array) : null,
+              index: indexAttr ? Array.from(indexAttr.array) : null
+            },
+            material: {
+              preset: 'painted_metal',
+              color: hexColor,
+              roughness: typeof srcMat?.roughness === 'number' ? srcMat.roughness : 0.55,
+              metalness: typeof srcMat?.metalness === 'number' ? srcMat.metalness : 0.35,
+              opacity: typeof srcMat?.opacity === 'number' ? srcMat.opacity : 1.0,
+              textureType: 'none',
+              textureScale: [1, 1],
+              labelText: 'SUPPLY'
+            },
+            transform: {
+              position: [0, 0, 0],
+              rotation: [0, 0, 0],
+              scale: [1, 1, 1]
+            },
+            metadata: {
+              role: 'solid',
+              notes: 'imported_mesh'
+            }
+          });
+          clonedGeo.dispose();
+        }
+      });
+
+      return meshes;
+    }
+
+    /* ============================================================================
+       13. ACTIONS, MODALS & INTERACTIVE CONTROLS
+       ============================================================================ */
+    function addNewNode(node) {
+      pushUndoSnapshot();
+      const selected = findNodeById(projectState.nodes, selectedNodeId);
+      if (selected && selected.type === 'group') {
+        selected.expanded = true;
+        selected.children.push(node);
+      } else {
+        projectState.nodes.push(node);
+      }
+      selectedNodeId = node.id;
+      rebuild3DModel();
+      renderAllUI();
+    }
+
+    function snapEntireModelToGroundCenter() {
+      const box = new THREE.Box3().setFromObject(modelRoot);
+      if (box.isEmpty()) {
+        showToast('Add parts before centering the model.', 'warning');
+        return;
+      }
+      pushUndoSnapshot();
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      const dx = -center.x;
+      const dy = -box.min.y;
+      const dz = -center.z;
+
+      for (const topNode of projectState.nodes) {
+        topNode.transform.position[0] = roundNum(topNode.transform.position[0] + dx, 4);
+        topNode.transform.position[1] = roundNum(topNode.transform.position[1] + dy, 4);
+        topNode.transform.position[2] = roundNum(topNode.transform.position[2] + dz, 4);
+      }
+      rebuild3DModel();
+      renderAllUI();
+      showToast('Aligned model origin to Ground-Center (0, minY, 0).', 'success');
+    }
+
+    function openModal({ title, bodyHtml, footerButtons = [] }) {
+      const backdrop = document.getElementById('modal-backdrop');
+      document.getElementById('modal-title').textContent = title;
+      const body = document.getElementById('modal-body');
+      const footer = document.getElementById('modal-footer');
+      body.innerHTML = bodyHtml;
+      footer.innerHTML = '';
+
+      for (const btnSpec of footerButtons) {
+        const btn = document.createElement('button');
+        btn.textContent = btnSpec.label;
+        if (btnSpec.className) btn.className = btnSpec.className;
+        btn.addEventListener('click', () => {
+          if (btnSpec.onClick) btnSpec.onClick(body);
+          if (btnSpec.closeOnClick !== false) closeModal();
+        });
+        footer.appendChild(btn);
+      }
+      backdrop.classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.remove('open');
+    }
+
+    function promptRenameNode(node) {
+      if (!node) return;
+      openModal({
+        title: 'Rename Part',
+        bodyHtml: `
+          <div class="field">
+            <label for="modal-rename-input">Part Name</label>
+            <input type="text" id="modal-rename-input" value="${escapeHtml(node.name)}" style="width:100%;" />
+          </div>
+        `,
+        footerButtons: [
+          { label: 'Cancel' },
+          {
+            label: 'Save Name',
+            className: 'primary',
+            onClick: (body) => {
+              const val = body.querySelector('#modal-rename-input')?.value.trim();
+              if (val) {
+                pushUndoSnapshot();
+                node.name = val;
+                const obj = object3DByNodeId.get(node.id);
+                if (obj) obj.name = val;
+                renderAllUI();
+              }
+            }
+          }
+        ]
+      });
+      setTimeout(() => {
+        const inp = document.getElementById('modal-rename-input');
+        if (inp) { inp.focus(); inp.select(); }
+      }, 30);
+    }
+
+    function deleteSelectedNode() {
+      if (!selectedNodeId) return;
+      const found = findParentArrayAndIndex(projectState.nodes, selectedNodeId);
+      if (!found) return;
+      const target = found.list[found.index];
+
+      const performDelete = () => {
+        pushUndoSnapshot();
+        found.list.splice(found.index, 1);
+        selectedNodeId = found.list[found.index]?.id || found.list[found.index - 1]?.id || projectState.nodes[0]?.id || null;
+        rebuild3DModel();
+        renderAllUI();
+        showToast(`Deleted "${target.name}" (Ctrl+Z to undo).`, 'info');
+      };
+
+      if (target.type === 'group' && target.children.length > 0) {
+        openModal({
+          title: 'Delete Group?',
+          bodyHtml: `<p>Delete group <strong>${escapeHtml(target.name)}</strong> and its ${target.children.length} child part(s)? You can still undo with Ctrl+Z.</p>`,
+          footerButtons: [
+            { label: 'Cancel' },
+            { label: 'Delete Group', className: 'danger', onClick: performDelete }
+          ]
+        });
+      } else {
+        performDelete();
+      }
+    }
+
+    function duplicateSelectedNode() {
+      if (!selectedNodeId) return;
+      const found = findParentArrayAndIndex(projectState.nodes, selectedNodeId);
+      if (!found) return;
+      pushUndoSnapshot();
+      const copy = cloneNodeWithNewIds(found.list[found.index]);
+      copy.transform.position[0] = roundNum(copy.transform.position[0] + 0.15, 4);
+      found.list.splice(found.index + 1, 0, copy);
+      selectedNodeId = copy.id;
+      rebuild3DModel();
+      renderAllUI();
+      showToast(`Duplicated "${copy.name}".`);
+    }
+
+    function groupSelectedNode() {
+      if (!selectedNodeId) return;
+      const found = findParentArrayAndIndex(projectState.nodes, selectedNodeId);
+      if (!found) return;
+      pushUndoSnapshot();
+      const target = found.list[found.index];
+      const grp = createGroupNode(`${target.name} Group`, [target], [0, 0, 0]);
+      found.list.splice(found.index, 1, grp);
+      selectedNodeId = grp.id;
+      rebuild3DModel();
+      renderAllUI();
+      showToast(`Grouped "${target.name}".`);
+    }
+
+    function ungroupSelectedNode() {
+      if (!selectedNodeId) return;
+      const found = findParentArrayAndIndex(projectState.nodes, selectedNodeId);
+      if (!found) return;
+      const grp = found.list[found.index];
+      if (grp.type !== 'group') return;
+
+      pushUndoSnapshot();
+      // Bake group transform into children
+      const grpObj = object3DByNodeId.get(grp.id);
+      if (grpObj) grpObj.updateMatrixWorld(true);
+
+      const unpacked = grp.children.map((child) => {
+        const childObj = object3DByNodeId.get(child.id);
+        if (childObj && grpObj) {
+          const m = new THREE.Matrix4().multiplyMatrices(grpObj.matrix, childObj.matrix);
+          const pos = new THREE.Vector3();
+          const quat = new THREE.Quaternion();
+          const scl = new THREE.Vector3();
+          m.decompose(pos, quat, scl);
+          const euler = new THREE.Euler().setFromQuaternion(quat);
+          child.transform.position = [roundNum(pos.x, 4), roundNum(pos.y, 4), roundNum(pos.z, 4)];
+          child.transform.rotation = [
+            roundNum(THREE.MathUtils.radToDeg(euler.x), 2),
+            roundNum(THREE.MathUtils.radToDeg(euler.y), 2),
+            roundNum(THREE.MathUtils.radToDeg(euler.z), 2)
+          ];
+          child.transform.scale = [roundNum(scl.x, 4), roundNum(scl.y, 4), roundNum(scl.z, 4)];
+        }
+        return child;
+      });
+
+      found.list.splice(found.index, 1, ...unpacked);
+      selectedNodeId = unpacked[0]?.id || null;
+      rebuild3DModel();
+      renderAllUI();
+      showToast('Ungrouped parts.');
+    }
+
+    function openTemplatesModal() {
+      const cardsHtml = TEMPLATES.map((tpl) => `
+        <button class="template-card" data-tpl-id="${tpl.id}">
+          <span class="template-cat">${escapeHtml(tpl.category)}</span>
+          <span class="template-title">${escapeHtml(tpl.title)}</span>
+          <span class="template-desc">${escapeHtml(tpl.desc)}</span>
+        </button>
+      `).join('');
+
+      openModal({
+        title: 'Survival Asset Template Library',
+        bodyHtml: `
+          <p style="color:var(--text-muted); margin-bottom:12px;">
+            Choose an editable multi-part template as your starting point. Every sub-part can be resized, re-textured, or rearranged.
+          </p>
+          <div class="template-grid">${cardsHtml}</div>
+        `,
+        footerButtons: [{ label: 'Close' }]
+      });
+
+      document.querySelectorAll('.template-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          const tpl = TEMPLATES.find((t) => t.id === card.getAttribute('data-tpl-id'));
+          if (!tpl) return;
+          pushUndoSnapshot();
+          projectState.meta.name = tpl.title;
+          projectState.meta.id = slugifyId(tpl.title);
+          projectState.meta.idManuallyEdited = false;
+          projectState.meta.category = tpl.category;
+          projectState.nodes = tpl.build();
+          selectedNodeId = projectState.nodes[0]?.id || null;
+          syncMetaInputs();
+          rebuild3DModel();
+          renderAllUI();
+          focusCamera();
+          closeModal();
+          showToast(`Loaded "${tpl.title}" template.`, 'success');
+        });
+      });
+    }
+
+    function openHelpModal() {
+      openModal({
+        title: 'FORGE3D — Survival Game Asset Workflow & Local Setup',
+        bodyHtml: `
+          <div style="display:flex; flex-direction:column; gap:12px; font-size:12.5px;">
+            <div>
+              <strong style="color:#93c5fd;">1. Running Locally via HTTP Server</strong>
+              <p style="color:var(--text-muted); margin-top:3px;">
+                Because this editor loads Three.js 0.160.0 via browser ES Module import maps, open it from a local HTTP server rather than <code>file://</code>:
+              </p>
+              <div class="code-box" style="margin-top:6px;">python3 -m http.server 8080
+# Then open http://localhost:8080/model_builder.html</div>
+            </div>
+            <div>
+              <strong style="color:#93c5fd;">2. Game Coordinate & Scale Standard</strong>
+              <p style="color:var(--text-muted); margin-top:3px;">
+                All dimensions are in <strong>meters</strong>, with <strong>+Y Up</strong> and <strong>+Z Forward</strong>. By default, models export with their origin at <strong>Ground-Center</strong> <code>(0, minY, 0)</code> so they sit flush on terrain and floors in your game.
+              </p>
+            </div>
+            <div>
+              <strong style="color:#93c5fd;">3. Procedural Textures & GLB Export</strong>
+              <p style="color:var(--text-muted); margin-top:3px;">
+                Procedural surface textures (wood grain, brushed metal, concrete noise, wear, hazard stripes, vents, and stencil labels) are baked into embedded textures inside the binary <code>.glb</code> file, ready for <code>THREE.GLTFLoader</code>.
+              </p>
+            </div>
+          </div>
+        `,
+        footerButtons: [{ label: 'Got It', className: 'primary' }]
+      });
+    }
+
+    function switchRightTab(tab) {
+      activeRightTab = tab;
+      document.getElementById('tab-inspector').classList.toggle('active', tab === 'inspector');
+      document.getElementById('tab-manifest').classList.toggle('active', tab === 'manifest');
+      document.getElementById('inspector-container').style.display = tab === 'inspector' ? 'block' : 'none';
+      document.getElementById('manifest-container').style.display = tab === 'manifest' ? 'block' : 'none';
+      if (tab === 'inspector') renderInspectorPanel();
+      else renderManifestPanel();
+    }
+
+    function syncMetaInputs() {
+      document.getElementById('inp-model-name').value = projectState.meta.name;
+      document.getElementById('inp-model-id').value = projectState.meta.id;
+      document.getElementById('sel-category').value = projectState.meta.category;
+      document.getElementById('sel-origin').value = projectState.meta.originMode;
+      document.getElementById('sel-lighting').value = projectState.lightingPreset;
+      document.getElementById('lbl-dest-path').textContent = getDestinationPath();
+    }
+
+    function renderAllUI() {
+      renderHierarchyPanel();
+      if (activeRightTab === 'inspector') renderInspectorPanel();
+      else renderManifestPanel();
+      document.getElementById('lbl-dest-path').textContent = getDestinationPath();
+    }
+
+    /* ============================================================================
+       14. EVENT LISTENERS & KEYBOARD SHORTCUTS
+       ============================================================================ */
+    function bindGlobalEvents() {
+      // Metadata Bar Inputs
+      const nameInp = document.getElementById('inp-model-name');
+      const idInp = document.getElementById('inp-model-id');
+      const catSel = document.getElementById('sel-category');
+      const originSel = document.getElementById('sel-origin');
+
+      nameInp.addEventListener('input', () => {
+        projectState.meta.name = nameInp.value;
+        if (!projectState.meta.idManuallyEdited) {
+          projectState.meta.id = slugifyId(nameInp.value);
+          idInp.value = projectState.meta.id;
+        }
+        modelRoot.name = projectState.meta.id;
+        document.getElementById('lbl-dest-path').textContent = getDestinationPath();
+        if (activeRightTab === 'manifest') renderManifestPanel();
+        scheduleAutosave();
+      });
+
+      idInp.addEventListener('input', () => {
+        projectState.meta.idManuallyEdited = true;
+        projectState.meta.id = slugifyId(idInp.value);
+        modelRoot.name = projectState.meta.id;
+        document.getElementById('lbl-dest-path').textContent = getDestinationPath();
+        if (activeRightTab === 'manifest') renderManifestPanel();
+        scheduleAutosave();
+      });
+
+      idInp.addEventListener('blur', () => {
+        idInp.value = projectState.meta.id;
+      });
+
+      catSel.addEventListener('change', () => {
+        projectState.meta.category = catSel.value;
+        document.getElementById('lbl-dest-path').textContent = getDestinationPath();
+        if (activeRightTab === 'manifest') renderManifestPanel();
+        scheduleAutosave();
+      });
+
+      originSel.addEventListener('change', () => {
+        projectState.meta.originMode = originSel.value;
+        if (activeRightTab === 'manifest') renderManifestPanel();
+        scheduleAutosave();
+      });
+
+      document.getElementById('btn-open-manifest').addEventListener('click', () => {
+        switchRightTab('manifest');
+      });
+
+      // Top Toolbar Actions
+      document.getElementById('btn-new').addEventListener('click', () => {
+        openModal({
+          title: 'Start New Blank Model?',
+          bodyHtml: '<p>Clear current parts and start a blank model? (You can still undo with Ctrl+Z.)</p>',
+          footerButtons: [
+            { label: 'Cancel' },
+            {
+              label: 'New Blank Model',
+              className: 'primary',
+              onClick: () => {
+                pushUndoSnapshot();
+                projectState.meta.name = 'New Asset';
+                projectState.meta.id = 'new_asset';
+                projectState.meta.idManuallyEdited = false;
+                projectState.nodes = [];
+                selectedNodeId = null;
+                syncMetaInputs();
+                rebuild3DModel();
+                renderAllUI();
+                focusCamera();
+              }
+            }
+          ]
+        });
+      });
+
+      document.getElementById('btn-templates').addEventListener('click', openTemplatesModal);
+      document.getElementById('btn-save-json').addEventListener('click', saveProjectJSON);
+      document.getElementById('btn-load-json').addEventListener('click', () => {
+        const inp = document.getElementById('file-input-json');
+        inp.value = '';
+        inp.click();
+      });
+      document.getElementById('file-input-json').addEventListener('change', (e) => {
+        loadProjectJSONFile(e.target.files?.[0]);
+      });
+
+      document.getElementById('btn-import-gltf').addEventListener('click', () => {
+        const inp = document.getElementById('file-input-gltf');
+        inp.value = '';
+        inp.click();
+      });
+      document.getElementById('file-input-gltf').addEventListener('change', (e) => {
+        importGLTFFile(e.target.files?.[0]);
+      });
+
+      document.getElementById('btn-undo').addEventListener('click', undo);
+      document.getElementById('btn-redo').addEventListener('click', redo);
+
+      document.getElementById('sel-lighting').addEventListener('change', (e) => {
+        applyLightingPreset(e.target.value);
+        scheduleAutosave();
+      });
+
+      document.getElementById('btn-preview').addEventListener('click', () => {
+        isPreviewMode = !isPreviewMode;
+        const btn = document.getElementById('btn-preview');
+        btn.classList.toggle('active', isPreviewMode);
+        document.getElementById('preview-banner').style.display = isPreviewMode ? 'block' : 'none';
+        document.getElementById('vp-controls-bar').style.display = isPreviewMode ? 'none' : 'flex';
+        gridHelper.visible = !isPreviewMode && showGrid;
+        axesHelper.visible = !isPreviewMode && showAxes;
+        updateSelectionVisuals();
+      });
+
+      document.getElementById('btn-help').addEventListener('click', openHelpModal);
+      document.getElementById('btn-export-glb').addEventListener('click', exportModelToGLB);
+
+      // Left Panel Add & Hierarchy Actions
+      const addPrimSel = document.getElementById('sel-add-primitive');
+      addPrimSel.addEventListener('change', () => {
+        const shape = addPrimSel.value;
+        if (!shape) return;
+        const label = shape.charAt(0).toUpperCase() + shape.slice(1).replace(/([A-Z])/g, ' $1');
+        addNewNode(createPrimitiveNode(label, shape));
+        addPrimSel.value = '';
+      });
+
+      const addDetailSel = document.getElementById('sel-add-detail');
+      addDetailSel.addEventListener('change', () => {
+        const detail = addDetailSel.value;
+        if (!detail) return;
+        addNewNode(buildDetailPartNode(detail));
+        addDetailSel.value = '';
+      });
+
+      document.getElementById('btn-add-group').addEventListener('click', () => {
+        addNewNode(createGroupNode('Part Group', []));
+      });
+
+      document.getElementById('btn-snap-origin').addEventListener('click', snapEntireModelToGroundCenter);
+      document.getElementById('btn-node-rename').addEventListener('click', () => promptRenameNode(findNodeById(projectState.nodes, selectedNodeId)));
+      document.getElementById('btn-node-dup').addEventListener('click', duplicateSelectedNode);
+      document.getElementById('btn-node-group').addEventListener('click', groupSelectedNode);
+      document.getElementById('btn-node-ungroup').addEventListener('click', ungroupSelectedNode);
+      document.getElementById('btn-node-del').addEventListener('click', deleteSelectedNode);
+
+      // Viewport Overlay Controls
+      const setGizmoMode = (mode) => {
+        transformControls.setMode(mode);
+        document.getElementById('btn-gizmo-translate').classList.toggle('active', mode === 'translate');
+        document.getElementById('btn-gizmo-rotate').classList.toggle('active', mode === 'rotate');
+        document.getElementById('btn-gizmo-scale').classList.toggle('active', mode === 'scale');
+      };
+
+      document.getElementById('btn-gizmo-translate').addEventListener('click', () => setGizmoMode('translate'));
+      document.getElementById('btn-gizmo-rotate').addEventListener('click', () => setGizmoMode('rotate'));
+      document.getElementById('btn-gizmo-scale').addEventListener('click', () => setGizmoMode('scale'));
+
+      document.getElementById('btn-gizmo-space').addEventListener('click', (e) => {
+        const next = transformControls.space === 'world' ? 'local' : 'world';
+        transformControls.setSpace(next);
+        e.target.textContent = next === 'world' ? 'World' : 'Local';
+      });
+
+      const applySnapSettings = () => {
+        if (projectState.snap.enabled) {
+          transformControls.setTranslationSnap(projectState.snap.translate);
+          transformControls.setRotationSnap(THREE.MathUtils.degToRad(projectState.snap.rotateDeg));
+          transformControls.setScaleSnap(projectState.snap.scale);
+        } else {
+          transformControls.setTranslationSnap(null);
+          transformControls.setRotationSnap(null);
+          transformControls.setScaleSnap(null);
+        }
+      };
+
+      document.getElementById('btn-snap-toggle').addEventListener('click', (e) => {
+        projectState.snap.enabled = !projectState.snap.enabled;
+        e.target.textContent = projectState.snap.enabled ? 'Snap: On' : 'Snap: Off';
+        e.target.classList.toggle('active', projectState.snap.enabled);
+        applySnapSettings();
+      });
+
+      document.getElementById('sel-snap-step').addEventListener('change', (e) => {
+        const step = parseFloat(e.target.value) || 0.05;
+        const rotMap = { 0.01: 5, 0.05: 15, 0.1: 30, 0.25: 45 };
+        projectState.snap.translate = step;
+        projectState.snap.scale = step;
+        projectState.snap.rotateDeg = rotMap[step] || 15;
+        applySnapSettings();
+      });
+
+      document.getElementById('btn-focus').addEventListener('click', () => {
+        const obj = selectedNodeId ? object3DByNodeId.get(selectedNodeId) : null;
+        focusCamera(obj);
+      });
+
+      document.getElementById('btn-cam-toggle').addEventListener('click', toggleCameraProjection);
+
+      document.getElementById('btn-toggle-grid').addEventListener('click', (e) => {
+        showGrid = !showGrid;
+        gridHelper.visible = showGrid && !isPreviewMode;
+        e.target.classList.toggle('active', showGrid);
+      });
+
+      document.getElementById('btn-toggle-axes').addEventListener('click', (e) => {
+        showAxes = !showAxes;
+        axesHelper.visible = showAxes && !isPreviewMode;
+        e.target.classList.toggle('active', showAxes);
+      });
+
+      // Right Panel Tabs
+      document.getElementById('tab-inspector').addEventListener('click', () => switchRightTab('inspector'));
+      document.getElementById('tab-manifest').addEventListener('click', () => switchRightTab('manifest'));
+
+      // Modal Close
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-backdrop') closeModal();
+      });
+
+      // Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement?.tagName;
+        const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          if (!isTyping) {
+            e.preventDefault();
+            if (e.shiftKey) redo();
+            else undo();
+          }
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          if (!isTyping) {
+            e.preventDefault();
+            redo();
+          }
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+          if (!isTyping) {
+            e.preventDefault();
+            duplicateSelectedNode();
+          }
+          return;
+        }
+
+        if (isTyping) return;
+
+        switch (e.key.toLowerCase()) {
+          case 'w': setGizmoMode('translate'); break;
+          case 'e': setGizmoMode('rotate'); break;
+          case 'r': setGizmoMode('scale'); break;
+          case 'x': document.getElementById('btn-gizmo-space').click(); break;
+          case 'f': document.getElementById('btn-focus').click(); break;
+          case 'p': toggleCameraProjection(); break;
+          case 'f2': promptRenameNode(findNodeById(projectState.nodes, selectedNodeId)); break;
+          case 'delete':
+          case 'backspace':
+            deleteSelectedNode();
+            break;
+        }
+      });
+    }
+
+    function checkAutosaveDraft() {
+      try {
+        const raw = localStorage.getItem(AUTOSAVE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed?.project?.nodes || parsed.project.nodes.length === 0) return;
+
+        const banner = document.getElementById('autosave-banner');
+        banner.style.display = 'flex';
+
+        document.getElementById('btn-restore-autosave').addEventListener('click', () => {
+          projectState = parsed.project;
+          selectedNodeId = projectState.nodes[0]?.id || null;
+          applyLightingPreset(projectState.lightingPreset || 'studio');
+          syncMetaInputs();
+          rebuild3DModel();
+          renderAllUI();
+          focusCamera();
+          banner.style.display = 'none';
+          showToast('Restored autosaved draft.', 'success');
+        });
+
+        document.getElementById('btn-dismiss-autosave').addEventListener('click', () => {
+          banner.style.display = 'none';
+        });
+      } catch (e) {
+        // Ignore malformed localStorage
+      }
+    }
+
+    /* ============================================================================
+       15. BOOTSTRAP EDITOR
+       ============================================================================ */
+    bindGlobalEvents();
+    applyLightingPreset(projectState.lightingPreset);
+    syncMetaInputs();
+    rebuild3DModel();
+    renderAllUI();
+    handleViewportResize();
+    focusCamera();
+    checkAutosaveDraft();
+    animate();
+  </script>
+</body>
+</html>

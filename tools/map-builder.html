@@ -1,0 +1,4238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zombie Survival — 3D Map Builder</title>
+
+  <!-- Three.js 0.160.0 Import Map matching the target game engine -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & RESET
+       ========================================================================== */
+    :root {
+      --bg-app: #0d0f14;
+      --bg-panel: #14171f;
+      --bg-card: #1b202b;
+      --bg-card-hover: #222836;
+      --bg-input: #0f1218;
+      --border-subtle: #262c3a;
+      --border-strong: #374151;
+
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.16);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.16);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.16);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 8px;
+      --toolbar-h: 52px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      line-height: 1.4;
+      user-select: none;
+    }
+
+    /* Custom slim scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e3646;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* ==========================================================================
+       TOP TOOLBAR
+       ========================================================================== */
+    .toolbar {
+      height: var(--toolbar-h);
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 8px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+      padding-right: 8px;
+    }
+
+    .brand-badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: var(--radius-sm);
+    }
+
+    .toolbar-sep {
+      width: 1px;
+      height: 24px;
+      background: var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 9px;
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn.success {
+      background: var(--success-soft);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .btn.success.active,
+    .btn.success:hover:not(:disabled) {
+      background: rgba(16, 185, 129, 0.28);
+      border-color: var(--success);
+    }
+
+    .btn.danger:hover:not(:disabled) {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: #fca5a5;
+    }
+
+    .btn-sm {
+      height: 24px;
+      padding: 0 7px;
+      font-size: 11px;
+    }
+
+    .btn-icon {
+      width: 26px;
+      padding: 0;
+    }
+
+    .snap-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 0 6px;
+      height: 30px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .snap-control input[type="checkbox"] {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .snap-control input[type="number"],
+    .snap-control select {
+      width: 48px;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      outline: none;
+      text-align: right;
+    }
+
+    /* ==========================================================================
+       MAIN WORKSPACE GRID
+       ========================================================================== */
+    .workspace {
+      display: grid;
+      grid-template-columns: 330px 1fr 350px;
+      height: calc(100vh - var(--toolbar-h));
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-left {
+      border-right: 1px solid var(--border-subtle);
+    }
+
+    .panel-right {
+      border-left: 1px solid var(--border-subtle);
+    }
+
+    .panel-header {
+      height: 34px;
+      padding: 0 12px;
+      background: rgba(255, 255, 255, 0.02);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ==========================================================================
+       FORMS & INPUTS
+       ========================================================================== */
+    label.field-label {
+      display: block;
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 3px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      padding: 5px 8px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.12s;
+      user-select: text;
+    }
+
+    input[type="number"],
+    input.mono,
+    textarea.mono {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+
+    .vec3-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .vec3-tag {
+      position: absolute;
+      left: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    .vec3-tag.x { color: #f87171; }
+    .vec3-tag.y { color: #4ade80; }
+    .vec3-tag.z { color: #60a5fa; }
+
+    .vec3-item input {
+      padding-left: 19px;
+      padding-right: 4px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 9px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* ==========================================================================
+       LEFT PANEL: ASSET LIBRARY & MANIFEST
+       ========================================================================== */
+    .dropzone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 12px 10px;
+      text-align: center;
+      background: rgba(59, 130, 246, 0.03);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dropzone:hover,
+    .dropzone.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dropzone-title {
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 2px;
+    }
+
+    .dropzone-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .asset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .asset-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 8px;
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s;
+    }
+
+    .asset-item:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .asset-item.selected {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.09);
+    }
+
+    .asset-item-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .asset-name {
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      flex-shrink: 0;
+    }
+
+    .badge-cat {
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+    }
+
+    .badge-ok {
+      background: var(--success-soft);
+      color: #6ee7b7;
+    }
+
+    .badge-missing {
+      background: var(--warning-soft);
+      color: #fcd34d;
+    }
+
+    .badge-error {
+      background: var(--danger-soft);
+      color: #fca5a5;
+    }
+
+    .asset-meta-path {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .manifest-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #a5b4fc;
+      max-height: 130px;
+      overflow: auto;
+      white-space: pre;
+      user-select: text;
+    }
+
+    /* ==========================================================================
+       CENTER VIEWPORT
+       ========================================================================== */
+    .viewport-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #090b0f;
+      overflow: hidden;
+    }
+
+    #viewport-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    .viewport-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      gap: 8px;
+    }
+
+    .hud-pill-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(20, 23, 31, 0.88);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border-subtle);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      pointer-events: auto;
+    }
+
+    .viewport-banner {
+      position: absolute;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 23, 31, 0.94);
+      border: 1px solid var(--accent);
+      color: var(--text-primary);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+
+    .viewport-banner.warning {
+      border-color: var(--warning);
+      color: #fde68a;
+    }
+
+    .viewport-banner.hidden {
+      display: none;
+    }
+
+    .viewport-hud-bottom {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .hud-status-box {
+      background: rgba(20, 23, 31, 0.85);
+      border: 1px solid var(--border-subtle);
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+    }
+
+    /* Toast notifications */
+    .toast-container {
+      position: absolute;
+      bottom: 44px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--accent);
+      color: var(--text-primary);
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 11.5px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      max-width: 320px;
+    }
+
+    .toast.warning { border-left-color: var(--warning); }
+    .toast.error { border-left-color: var(--danger); }
+    .toast.success { border-left-color: var(--success); }
+
+    /* ==========================================================================
+       RIGHT PANEL: HIERARCHY & INSPECTOR
+       ========================================================================== */
+    .hierarchy-section {
+      height: 44%;
+      min-height: 200px;
+      display: flex;
+      flex-direction: column;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .inspector-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .hierarchy-toolbar {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .hierarchy-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tree-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 7px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .tree-row:hover {
+      background: var(--bg-card);
+    }
+
+    .tree-row.selected {
+      background: var(--accent-soft);
+      border-color: rgba(59, 130, 246, 0.45);
+    }
+
+    .tree-row.spawn-row {
+      background: rgba(16, 185, 129, 0.08);
+      border-color: rgba(16, 185, 129, 0.25);
+      margin-bottom: 4px;
+    }
+
+    .tree-row.spawn-row.selected {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: var(--success);
+    }
+
+    .tree-row.group-row {
+      background: rgba(148, 163, 184, 0.07);
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    .tree-indent {
+      width: 14px;
+      flex-shrink: 0;
+    }
+
+    .tree-label {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .tree-row.hidden-item .tree-label {
+      opacity: 0.45;
+      text-decoration: line-through;
+    }
+
+    .tree-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      opacity: 0.75;
+    }
+
+    .tree-row:hover .tree-actions,
+    .tree-row.selected .tree-actions {
+      opacity: 1;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 3px;
+      font-size: 11px;
+      line-height: 1;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+    }
+
+    .icon-btn.active-flag {
+      color: var(--warning);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 20px 14px;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    /* ==========================================================================
+       CUSTOM MODALS (No alert() or confirm())
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 11, 0.75);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-dialog {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 560px;
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 12px;
+    }
+
+    .modal-footer {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .val-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .val-item {
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+
+    .val-item.error {
+      background: var(--danger-soft);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+    }
+
+    .val-item.warning {
+      background: var(--warning-soft);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+    }
+
+    .val-item.ok {
+      background: var(--success-soft);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #a7f3d0;
+    }
+
+    .kbd {
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      padding: 1px 5px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-primary);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       TOP TOOLBAR
+       ======================================================================== -->
+  <header class="toolbar">
+    <div class="brand">
+      <span>ZOMBIE SURVIVAL</span>
+      <span class="brand-badge">MAP BUILDER v1</span>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <!-- Map File Operations -->
+    <div class="toolbar-group">
+      <button id="btn-new-map" class="btn" title="Create a new empty map">New Map</button>
+      <button id="btn-load-map" class="btn" title="Load a zombie-survival-map JSON file">Load JSON</button>
+      <input id="input-load-json" type="file" accept=".json,application/json" hidden />
+      <button id="btn-export-map" class="btn primary" title="Validate and export map JSON">Export JSON</button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <!-- History -->
+    <div class="toolbar-group">
+      <button id="btn-undo" class="btn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+      <button id="btn-redo" class="btn" title="Redo (Ctrl+Y)" disabled>Redo</button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <!-- Transform Gizmo Modes -->
+    <div class="toolbar-group">
+      <button id="tool-translate" class="btn active" title="Move Gizmo (W)">Move (W)</button>
+      <button id="tool-rotate" class="btn" title="Rotate Gizmo (E)">Rotate (E)</button>
+      <button id="tool-scale" class="btn" title="Scale Gizmo (R)">Scale (R)</button>
+      <button id="tool-place" class="btn" title="Click ground to place active asset (P)">Place Asset (P)</button>
+      <button id="btn-select-spawn" class="btn success" title="Select and edit Player Spawn point">Player Spawn</button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <!-- Selection Edit Operations -->
+    <div class="toolbar-group">
+      <button id="btn-duplicate" class="btn" title="Duplicate selected instances (Ctrl+D)" disabled>Duplicate</button>
+      <button id="btn-delete" class="btn danger" title="Delete selected instances (Delete)" disabled>Delete</button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <!-- Grid & Rotation Snapping -->
+    <div class="toolbar-group">
+      <label class="snap-control" title="Snap translation to grid increments">
+        <input id="chk-grid-snap" type="checkbox" checked />
+        <span>Grid Snap</span>
+        <input id="num-snap-step" type="number" step="0.25" min="0.05" value="1" />
+        <span>m</span>
+      </label>
+
+      <label class="snap-control" title="Snap rotation to degree increments">
+        <input id="chk-rot-snap" type="checkbox" checked />
+        <span>Rot</span>
+        <select id="sel-rot-step">
+          <option value="5">5°</option>
+          <option value="15" selected>15°</option>
+          <option value="30">30°</option>
+          <option value="45">45°</option>
+          <option value="90">90°</option>
+        </select>
+      </label>
+    </div>
+
+    <div style="flex: 1;"></div>
+
+    <button id="btn-help" class="btn" title="Keyboard shortcuts & workflow guide">? Guide</button>
+  </header>
+
+  <!-- ========================================================================
+       MAIN 3-COLUMN EDITOR WORKSPACE
+       ======================================================================== -->
+  <main class="workspace">
+
+    <!-- LEFT PANEL: ASSET LIBRARY & MANIFEST -->
+    <aside class="panel panel-left">
+      <div class="panel-header">
+        <span>Asset Library</span>
+        <div style="display:flex; gap:4px;">
+          <button id="btn-add-stub-asset" class="btn btn-sm" title="Register an asset path reference without a GLB file yet">+ Ref</button>
+          <button id="btn-import-glb" class="btn btn-sm primary" title="Import .glb or .gltf model files">+ Import GLB</button>
+          <input id="input-import-glb" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" multiple hidden />
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <!-- Drag and Drop GLB Zone -->
+        <div id="asset-dropzone" class="dropzone">
+          <div class="dropzone-title">Drop .GLB / .GLTF Models Here</div>
+          <div class="dropzone-sub">Multi-file supported • Local browser preview only</div>
+        </div>
+
+        <!-- Registered Assets List -->
+        <div id="asset-list" class="asset-list"></div>
+
+        <!-- Selected Asset Metadata Editor -->
+        <div id="asset-editor-card" class="card" style="display:none;">
+          <div class="card-title">
+            <span>Selected Asset Definition</span>
+            <button id="btn-place-at-origin" class="btn btn-sm primary" title="Place an instance at (0, 0, 0)">+ Place</button>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:7px;">
+            <div>
+              <label class="field-label">Display Name</label>
+              <input id="asset-edit-name" type="text" placeholder="Medical Cabinet" />
+            </div>
+            <div class="grid-2">
+              <div>
+                <label class="field-label">Stable Model ID</label>
+                <input id="asset-edit-id" class="mono" type="text" placeholder="medical_cabinet" />
+              </div>
+              <div>
+                <label class="field-label">Game Category</label>
+                <select id="asset-edit-category">
+                  <option value="furniture">furniture</option>
+                  <option value="environment">environment</option>
+                  <option value="weapons">weapons</option>
+                  <option value="loot">loot</option>
+                  <option value="props">props</option>
+                  <option value="player">player</option>
+                  <option value="enemies">enemies</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="field-label">Project-Relative Path</label>
+              <input id="asset-edit-path" class="mono" type="text" placeholder="assets/generated/models/furniture/medical_cabinet.glb" />
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:2px;">
+              <span id="asset-dimensions-hint" style="font-family:var(--font-mono); font-size:10.5px; color:var(--text-muted);"></span>
+              <button id="btn-remove-asset" class="btn btn-sm danger">Remove Asset</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Copyable Game Asset Manifest Snippet -->
+        <div class="card">
+          <div class="card-title">
+            <span>Game Asset Manifest Snippet</span>
+            <button id="btn-copy-manifest" class="btn btn-sm">Copy</button>
+          </div>
+          <div id="manifest-snippet" class="manifest-box"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER PANEL: 3D VIEWPORT -->
+    <section id="viewport-container" class="viewport-wrap">
+      <canvas id="viewport-canvas"></canvas>
+
+      <!-- Top Floating Camera & Overlay Controls -->
+      <div class="viewport-hud-top">
+        <div class="hud-pill-group">
+          <button id="btn-view-persp" class="btn btn-sm active" title="3D Perspective Camera">Perspective</button>
+          <button id="btn-view-top" class="btn btn-sm" title="Top-Down Orthographic View">Top-Down</button>
+          <button id="btn-frame-selected" class="btn btn-sm" title="Focus camera on selection (F)">Frame (F)</button>
+          <button id="btn-reset-cam" class="btn btn-sm" title="Reset camera view">Reset View</button>
+        </div>
+
+        <div class="hud-pill-group">
+          <button id="btn-toggle-colliders" class="btn btn-sm active" title="Show or hide collision wireframes">Colliders</button>
+          <button id="btn-toggle-grid" class="btn btn-sm active" title="Show or hide ground grid">Grid</button>
+        </div>
+      </div>
+
+      <!-- Placement Mode or Warning Banner -->
+      <div id="viewport-banner" class="viewport-banner hidden">
+        <span id="viewport-banner-text"></span>
+        <button id="btn-banner-action" class="btn btn-sm">Exit (Esc)</button>
+      </div>
+
+      <!-- Toast Notifications -->
+      <div id="toast-container" class="toast-container"></div>
+
+      <!-- Bottom Status & Cursor Readout -->
+      <div class="viewport-hud-bottom">
+        <div id="hud-cursor-coords" class="hud-status-box">Cursor: X 0.00m, Y 0.00m, Z 0.00m</div>
+        <div id="hud-scene-stats" class="hud-status-box">Map: 100×100m • Instances: 0</div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: HIERARCHY & INSPECTOR -->
+    <aside class="panel panel-right">
+
+      <!-- TOP HALF: SCENE HIERARCHY -->
+      <div class="hierarchy-section">
+        <div class="panel-header">
+          <span>Hierarchy</span>
+          <div style="display:flex; gap:4px;">
+            <button id="btn-group-selected" class="btn btn-sm" title="Group selected instances" disabled>Group</button>
+            <button id="btn-ungroup-selected" class="btn btn-sm" title="Ungroup selected instances" disabled>Ungroup</button>
+          </div>
+        </div>
+
+        <div class="hierarchy-toolbar">
+          <input id="hierarchy-search" type="text" placeholder="Filter instances or category..." />
+        </div>
+
+        <div id="hierarchy-list" class="hierarchy-list"></div>
+      </div>
+
+      <!-- BOTTOM HALF: INSPECTOR -->
+      <div class="inspector-section">
+        <div class="panel-header">
+          <span id="inspector-title">Inspector — Map Settings</span>
+        </div>
+
+        <div id="inspector-body" class="panel-body"></div>
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- ========================================================================
+       MODAL DIALOG SYSTEM
+       ======================================================================== -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <span id="modal-title">Modal Title</span>
+        <button id="modal-close" class="btn btn-sm btn-icon">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       APPLICATION SCRIPT (ES MODULE)
+       ======================================================================== -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { TransformControls } from 'three/addons/controls/TransformControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { saveGeneratedFile } from '../js/core/generated-file-store.js';
+
+    /* ========================================================================
+       1. CONSTANTS & PURE UTILITY HELPERS
+       ======================================================================== */
+    const MAP_FORMAT = 'zombie-survival-map';
+    const MAP_VERSION = 1;
+
+    const GAME_CATEGORIES = [
+      'furniture',
+      'environment',
+      'weapons',
+      'loot',
+      'props',
+      'player',
+      'enemies'
+    ];
+
+    const INSTANCE_ROLES = [
+      'static prop',
+      'furniture',
+      'building',
+      'container',
+      'functional object',
+      'pickup'
+    ];
+
+    const PLAYER_SPAWN_ID = '__PLAYER_SPAWN__';
+
+    /** Convert arbitrary filename or label into a clean snake_case identifier */
+    function slugifyId(raw) {
+      const cleaned = String(raw || '')
+        .trim()
+        .toLowerCase()
+        .replace(/\.[^/.]+$/, '')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      return cleaned || 'asset_item';
+    }
+
+    /** Humanize snake_case into Title Case */
+    function humanizeId(id) {
+      return String(id || '')
+        .replace(/[_-]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+        .trim() || 'Unnamed Asset';
+    }
+
+    /** Round floating point numbers cleanly for JSON export and display */
+    function roundClean(num, decimals = 4) {
+      if (!Number.isFinite(num)) return 0;
+      const factor = Math.pow(10, decimals);
+      const val = Math.round(num * factor) / factor;
+      return Object.is(val, -0) ? 0 : val;
+    }
+
+    function degToRad(deg) {
+      return (deg * Math.PI) / 180;
+    }
+
+    function radToDeg(rad) {
+      return (rad * 180) / Math.PI;
+    }
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* ========================================================================
+       2. UNDO / REDO HISTORY MANAGER
+       ======================================================================== */
+    class HistoryManager {
+      constructor(maxSteps = 50) {
+        this.maxSteps = maxSteps;
+        this.undoStack = [];
+        this.redoStack = [];
+      }
+
+      clear() {
+        this.undoStack = [];
+        this.redoStack = [];
+      }
+
+      push(snapshot) {
+        const serialized = JSON.stringify(snapshot);
+        if (this.undoStack.length > 0 && this.undoStack[this.undoStack.length - 1] === serialized) {
+          return;
+        }
+        this.undoStack.push(serialized);
+        if (this.undoStack.length > this.maxSteps) {
+          this.undoStack.shift();
+        }
+        this.redoStack = [];
+      }
+
+      canUndo() {
+        return this.undoStack.length > 1;
+      }
+
+      canRedo() {
+        return this.redoStack.length > 0;
+      }
+
+      undo() {
+        if (!this.canUndo()) return null;
+        const current = this.undoStack.pop();
+        this.redoStack.push(current);
+        return JSON.parse(this.undoStack[this.undoStack.length - 1]);
+      }
+
+      redo() {
+        if (!this.canRedo()) return null;
+        const next = this.redoStack.pop();
+        this.undoStack.push(next);
+        return JSON.parse(next);
+      }
+    }
+
+    /* ========================================================================
+       3. ASSET MANAGER (GLB Loading, Prototype Caching & Proxy Generation)
+       ======================================================================== */
+    class AssetManager {
+      constructor() {
+        this.loader = new GLTFLoader();
+        /** @type {Map<string, { status: 'loaded'|'missing'|'error', scene: THREE.Group, size: THREE.Vector3, center: THREE.Vector3, errorMsg?: string }>} */
+        this.cache = new Map();
+      }
+
+      /** Create a high-visibility proxy wireframe mesh for missing or failed assets */
+      createProxyGroup(assetId, isError = false) {
+        const group = new THREE.Group();
+        const color = isError ? 0xef4444 : 0xf59e0b;
+
+        const geom = new THREE.BoxGeometry(1, 1, 1);
+        geom.translate(0, 0.5, 0);
+
+        const solidMat = new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: 0.16,
+          depthWrite: false
+        });
+        const solidMesh = new THREE.Mesh(geom, solidMat);
+        solidMesh.name = '__proxy_box__';
+
+        const edges = new THREE.EdgesGeometry(geom);
+        const lineMat = new THREE.LineBasicMaterial({ color });
+        const wire = new THREE.LineSegments(edges, lineMat);
+
+        // Floating text sprite showing missing asset ID
+        const canvas = document.createElement('canvas');
+        canvas.width = 384;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = isError ? 'rgba(127, 29, 29, 0.9)' : 'rgba(120, 53, 15, 0.9)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = isError ? '#f87171' : '#fbbf24';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${isError ? 'ERROR' : 'MISSING'}: ${assetId}`, canvas.width / 2, canvas.height / 2);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        const spriteMat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.position.set(0, 1.35, 0);
+        sprite.scale.set(2.2, 0.36, 1);
+
+        group.add(solidMesh, wire, sprite);
+        return group;
+      }
+
+      /** Ensure an entry exists in cache; returns cached prototype or missing proxy */
+      getPrototype(assetId) {
+        if (this.cache.has(assetId)) {
+          return this.cache.get(assetId);
+        }
+        const proxyEntry = {
+          status: 'missing',
+          scene: this.createProxyGroup(assetId, false),
+          size: new THREE.Vector3(1, 1, 1),
+          center: new THREE.Vector3(0, 0.5, 0)
+        };
+        this.cache.set(assetId, proxyEntry);
+        return proxyEntry;
+      }
+
+      /** Re-key prototype cache when user renames an asset ID */
+      renamePrototype(oldId, newId) {
+        if (oldId === newId) return;
+        const existing = this.cache.get(oldId);
+        if (!existing) return;
+        this.cache.delete(oldId);
+        if (existing.status !== 'loaded') {
+          this.cache.set(newId, {
+            status: existing.status,
+            scene: this.createProxyGroup(newId, existing.status === 'error'),
+            size: new THREE.Vector3(1, 1, 1),
+            center: new THREE.Vector3(0, 0.5, 0),
+            errorMsg: existing.errorMsg
+          });
+        } else {
+          this.cache.set(newId, existing);
+        }
+      }
+
+      /** Parse a local File (.glb or .gltf) via GLTFLoader and store its master prototype */
+      loadFromFile(file, assetId) {
+        return new Promise((resolve) => {
+          const objectUrl = URL.createObjectURL(file);
+          this.loader.load(
+            objectUrl,
+            (gltf) => {
+              URL.revokeObjectURL(objectUrl);
+              const root = gltf.scene || gltf.scenes[0];
+              if (!root) {
+                const errEntry = {
+                  status: 'error',
+                  scene: this.createProxyGroup(assetId, true),
+                  size: new THREE.Vector3(1, 1, 1),
+                  center: new THREE.Vector3(0, 0.5, 0),
+                  errorMsg: 'GLTF contained no scene graph.'
+                };
+                this.cache.set(assetId, errEntry);
+                resolve(errEntry);
+                return;
+              }
+
+              root.traverse((child) => {
+                if (child.isMesh) {
+                  child.castShadow = true;
+                  child.receiveShadow = true;
+                }
+              });
+
+              const box = new THREE.Box3().setFromObject(root);
+              const size = new THREE.Vector3();
+              const center = new THREE.Vector3();
+              if (!box.isEmpty()) {
+                box.getSize(size);
+                box.getCenter(center);
+              } else {
+                size.set(1, 1, 1);
+                center.set(0, 0.5, 0);
+              }
+
+              const entry = {
+                status: 'loaded',
+                scene: root,
+                size,
+                center
+              };
+              this.cache.set(assetId, entry);
+              resolve(entry);
+            },
+            undefined,
+            (err) => {
+              URL.revokeObjectURL(objectUrl);
+              const errEntry = {
+                status: 'error',
+                scene: this.createProxyGroup(assetId, true),
+                size: new THREE.Vector3(1, 1, 1),
+                center: new THREE.Vector3(0, 0.5, 0),
+                errorMsg: err?.message || 'Failed to parse GLB/GLTF model.'
+              };
+              this.cache.set(assetId, errEntry);
+              resolve(errEntry);
+            }
+          );
+        });
+      }
+    }
+
+    /* ========================================================================
+       4. 3D VIEWPORT ENGINE (Three.js Scene, Cameras, Gizmos, Picking)
+       ======================================================================== */
+    class Viewport3D {
+      constructor(canvas, callbacks) {
+        this.canvas = canvas;
+        this.cb = callbacks;
+
+        this.renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x0b0e14);
+        this.scene.fog = new THREE.FogExp2(0x0b0e14, 0.0022);
+
+        // Perspective & Top-Down Orthographic Cameras
+        this.perspCamera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
+        this.perspCamera.position.set(22, 20, 22);
+
+        this.orthoSize = 35;
+        this.orthoCamera = new THREE.OrthographicCamera(-35, 35, 35, -35, 0.1, 2000);
+        this.orthoCamera.position.set(0, 120, 0);
+        this.orthoCamera.up.set(0, 0, -1);
+        this.orthoCamera.lookAt(0, 0, 0);
+
+        this.activeCamera = this.perspCamera;
+        this.viewMode = 'perspective'; // 'perspective' | 'top'
+
+        // Orbit Controls
+        this.orbit = new OrbitControls(this.activeCamera, this.canvas);
+        this.orbit.enableDamping = true;
+        this.orbit.dampingFactor = 0.08;
+        this.orbit.maxDistance = 600;
+
+        // Transform Controls (Move / Rotate / Scale)
+        this.gizmo = new TransformControls(this.activeCamera, this.canvas);
+        this.gizmo.setSpace('world');
+        this.scene.add(this.gizmo);
+
+        // Multi-selection pivot node
+        this.multiPivot = new THREE.Group();
+        this.multiPivot.name = '__multi_pivot__';
+        this.scene.add(this.multiPivot);
+        this.multiTransformState = null;
+
+        this.gizmo.addEventListener('dragging-changed', (e) => {
+          this.orbit.enabled = !e.value;
+          if (e.value) {
+            this.onGizmoDragStart();
+          } else {
+            this.onGizmoDragEnd();
+          }
+        });
+
+        this.gizmo.addEventListener('objectChange', () => {
+          this.onGizmoObjectChange();
+        });
+
+        // Lighting
+        const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.85);
+        hemiLight.position.set(0, 80, 0);
+        this.scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+        dirLight.position.set(45, 75, 35);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.set(2048, 2048);
+        dirLight.shadow.camera.near = 1;
+        dirLight.shadow.camera.far = 250;
+        const d = 75;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.0005;
+        this.scene.add(dirLight);
+
+        // Ground Plane (invisible raycast receiver at Y=0)
+        const groundGeo = new THREE.PlaneGeometry(4000, 4000);
+        groundGeo.rotateX(-Math.PI / 2);
+        const groundMat = new THREE.MeshStandardMaterial({
+          color: 0x11151e,
+          roughness: 0.95,
+          metalness: 0.05
+        });
+        this.groundMesh = new THREE.Mesh(groundGeo, groundMat);
+        this.groundMesh.receiveShadow = true;
+        this.groundMesh.name = '__ground__';
+        this.scene.add(this.groundMesh);
+
+        // Dynamic Map Grid & Boundary Lines
+        this.gridGroup = new THREE.Group();
+        this.scene.add(this.gridGroup);
+        this.showGrid = true;
+        this.showColliders = true;
+
+        // World Origin Axes
+        this.axesHelper = new THREE.AxesHelper(4);
+        this.axesHelper.position.y = 0.02;
+        this.scene.add(this.axesHelper);
+
+        // Player Spawn Visual Marker
+        this.spawnGroup = this.createPlayerSpawnVisual();
+        this.scene.add(this.spawnGroup);
+
+        // Placed Instances Container & Lookup Map
+        this.instancesGroup = new THREE.Group();
+        this.scene.add(this.instancesGroup);
+        /** @type {Map<string, THREE.Group>} */
+        this.instanceNodes = new Map();
+
+        // Selection Bounding Box Helper
+        this.selectionBox = new THREE.BoxHelper(new THREE.Object3D(), 0x3b82f6);
+        this.selectionBox.visible = false;
+        this.scene.add(this.selectionBox);
+
+        // Placement Preview Ghost
+        this.ghostGroup = new THREE.Group();
+        this.ghostGroup.visible = false;
+        this.ghostRotationY = 0;
+        this.scene.add(this.ghostGroup);
+
+        // Raycasting & Pointer Tracking
+        this.raycaster = new THREE.Raycaster();
+        this.pointerNDC = new THREE.Vector2();
+        this.pointerDownPos = new THREE.Vector2();
+        this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+        this.bindEvents();
+        this.resize();
+        this.animate();
+      }
+
+      createPlayerSpawnVisual() {
+        const group = new THREE.Group();
+        group.userData = { isPlayerSpawn: true };
+
+        // Base ring
+        const ringGeo = new THREE.RingGeometry(0.45, 0.62, 32);
+        ringGeo.rotateX(-Math.PI / 2);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0x10b981,
+          side: THREE.DoubleSide
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.y = 0.03;
+
+        // Player capsule body
+        const bodyGeo = new THREE.CylinderGeometry(0.32, 0.32, 1.75, 16);
+        bodyGeo.translate(0, 0.875, 0);
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: 0x10b981,
+          transparent: true,
+          opacity: 0.45,
+          roughness: 0.4
+        });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+
+        // Facing direction arrow along +Z
+        const arrowShaftGeo = new THREE.BoxGeometry(0.14, 0.08, 0.9);
+        arrowShaftGeo.translate(0, 0.08, 0.75);
+        const arrowHeadGeo = new THREE.ConeGeometry(0.26, 0.45, 4);
+        arrowHeadGeo.rotateX(Math.PI / 2);
+        arrowHeadGeo.rotateY(Math.PI / 4);
+        arrowHeadGeo.translate(0, 0.08, 1.35);
+
+        const arrowMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+        const shaft = new THREE.Mesh(arrowShaftGeo, arrowMat);
+        const head = new THREE.Mesh(arrowHeadGeo, arrowMat);
+
+        group.add(ring, body, shaft, head);
+        return group;
+      }
+
+      /** Rebuild grid and map boundary lines when map size or gridSize changes */
+      updateMapGridAndBounds(sizeX, sizeZ, gridSize) {
+        while (this.gridGroup.children.length > 0) {
+          const child = this.gridGroup.children[0];
+          this.gridGroup.remove(child);
+          if (child.geometry) child.geometry.dispose();
+          if (child.material) child.material.dispose();
+        }
+
+        const maxDim = Math.max(sizeX, sizeZ, 1);
+        const step = Math.max(0.1, gridSize || 1);
+        const divisions = Math.min(400, Math.max(1, Math.round(maxDim / step)));
+
+        const gridHelper = new THREE.GridHelper(maxDim, divisions, 0x334155, 0x1e2533);
+        gridHelper.position.y = 0.005;
+        gridHelper.scale.set(sizeX / maxDim, 1, sizeZ / maxDim);
+        this.gridGroup.add(gridHelper);
+
+        // Map playable perimeter boundary
+        const halfX = sizeX / 2;
+        const halfZ = sizeZ / 2;
+        const pts = [
+          new THREE.Vector3(-halfX, 0.03, -halfZ),
+          new THREE.Vector3(halfX, 0.03, -halfZ),
+          new THREE.Vector3(halfX, 0.03, halfZ),
+          new THREE.Vector3(-halfX, 0.03, halfZ),
+          new THREE.Vector3(-halfX, 0.03, -halfZ)
+        ];
+        const borderGeo = new THREE.BufferGeometry().setFromPoints(pts);
+        const borderMat = new THREE.LineBasicMaterial({ color: 0x3b82f6 });
+        const borderLine = new THREE.Line(borderGeo, borderMat);
+        this.gridGroup.add(borderLine);
+
+        this.gridGroup.visible = this.showGrid;
+      }
+
+      updatePlayerSpawn(spawnData) {
+        this.spawnGroup.position.set(...spawnData.position);
+        this.spawnGroup.rotation.set(
+          degToRad(spawnData.rotationDegrees[0]),
+          degToRad(spawnData.rotationDegrees[1]),
+          degToRad(spawnData.rotationDegrees[2])
+        );
+      }
+
+      /** Create or rebuild a single placed instance node in the 3D scene */
+      syncInstanceNode(placement, prototypeEntry, isHidden) {
+        let root = this.instanceNodes.get(placement.instanceId);
+        if (!root) {
+          root = new THREE.Group();
+          this.instanceNodes.set(placement.instanceId, root);
+          this.instancesGroup.add(root);
+        }
+
+        root.userData.instanceId = placement.instanceId;
+        root.visible = !isHidden;
+
+        // Rebuild model child only if assetId or load status changed
+        const protoKey = `${placement.assetId}:${prototypeEntry.status}`;
+        if (root.userData.protoKey !== protoKey) {
+          const oldModel = root.getObjectByName('__model_visual__');
+          if (oldModel) root.remove(oldModel);
+
+          const cloned = prototypeEntry.scene.clone(true);
+          cloned.name = '__model_visual__';
+          root.add(cloned);
+          root.userData.protoKey = protoKey;
+        }
+
+        // Apply transforms
+        root.position.set(...placement.position);
+        root.rotation.set(
+          degToRad(placement.rotationDegrees[0]),
+          degToRad(placement.rotationDegrees[1]),
+          degToRad(placement.rotationDegrees[2])
+        );
+        root.scale.set(...placement.scale);
+
+        // Sync collision wireframe helper
+        this.syncCollisionHelper(root, placement.collision);
+      }
+
+      syncCollisionHelper(root, collision) {
+        const oldCol = root.getObjectByName('__collision_helper__');
+        if (oldCol) {
+          root.remove(oldCol);
+          oldCol.traverse((c) => {
+            if (c.geometry) c.geometry.dispose();
+            if (c.material) c.material.dispose();
+          });
+        }
+
+        if (!collision || collision.type === 'none') return;
+
+        const colGroup = new THREE.Group();
+        colGroup.name = '__collision_helper__';
+        colGroup.visible = this.showColliders;
+
+        // Compensate for instance scale so collider dimensions stay in true meters
+        const sx = Math.abs(root.scale.x) || 1;
+        const sy = Math.abs(root.scale.y) || 1;
+        const sz = Math.abs(root.scale.z) || 1;
+        colGroup.scale.set(1 / sx, 1 / sy, 1 / sz);
+
+        const lineMat = new THREE.LineBasicMaterial({
+          color: 0x10b981,
+          transparent: true,
+          opacity: 0.85
+        });
+
+        if (collision.type === 'box') {
+          const [w = 1, h = 1, d = 1] = collision.size || [1, 1, 1];
+          const boxGeo = new THREE.BoxGeometry(w, h, d);
+          boxGeo.translate(0, h / 2, 0);
+          const edges = new THREE.EdgesGeometry(boxGeo);
+          colGroup.add(new THREE.LineSegments(edges, lineMat));
+          boxGeo.dispose();
+        } else if (collision.type === 'cylinder') {
+          const [radius = 0.5, height = 1.5] = collision.size || [0.5, 1.5];
+          const cylGeo = new THREE.CylinderGeometry(radius, radius, height, 20);
+          cylGeo.translate(0, height / 2, 0);
+          const edges = new THREE.EdgesGeometry(cylGeo);
+          colGroup.add(new THREE.LineSegments(edges, lineMat));
+          cylGeo.dispose();
+        }
+
+        root.add(colGroup);
+      }
+
+      removeInstanceNode(instanceId) {
+        const node = this.instanceNodes.get(instanceId);
+        if (node) {
+          this.instancesGroup.remove(node);
+          this.instanceNodes.delete(instanceId);
+        }
+      }
+
+      renameInstanceNode(oldId, newId) {
+        const node = this.instanceNodes.get(oldId);
+        if (!node) return;
+        this.instanceNodes.delete(oldId);
+        node.userData.instanceId = newId;
+        this.instanceNodes.set(newId, node);
+      }
+
+      setCollidersVisible(visible) {
+        this.showColliders = visible;
+        this.instanceNodes.forEach((node) => {
+          const col = node.getObjectByName('__collision_helper__');
+          if (col) col.visible = visible;
+        });
+      }
+
+      setGridVisible(visible) {
+        this.showGrid = visible;
+        this.gridGroup.visible = visible;
+      }
+
+      /** Attach TransformControls & selection box based on current selection */
+      updateSelectionVisuals(selectedIds, lockedSet, gizmoMode, isPlacing) {
+        if (isPlacing || selectedIds.length === 0) {
+          this.gizmo.detach();
+          this.selectionBox.visible = false;
+          return;
+        }
+
+        this.gizmo.setMode(gizmoMode);
+
+        if (selectedIds.length === 1) {
+          const id = selectedIds[0];
+          if (id === PLAYER_SPAWN_ID) {
+            this.gizmo.attach(this.spawnGroup);
+            this.selectionBox.setFromObject(this.spawnGroup);
+            this.selectionBox.visible = true;
+            return;
+          }
+
+          const node = this.instanceNodes.get(id);
+          if (node) {
+            this.selectionBox.setFromObject(node);
+            this.selectionBox.visible = true;
+            if (lockedSet.has(id)) {
+              this.gizmo.detach();
+            } else {
+              this.gizmo.attach(node);
+            }
+          } else {
+            this.gizmo.detach();
+            this.selectionBox.visible = false;
+          }
+          return;
+        }
+
+        // Multiple objects selected: compute centroid and attach multiPivot
+        const unlockedNodes = selectedIds
+          .filter((id) => id !== PLAYER_SPAWN_ID && !lockedSet.has(id))
+          .map((id) => this.instanceNodes.get(id))
+          .filter(Boolean);
+
+        const combinedBox = new THREE.Box3();
+        selectedIds.forEach((id) => {
+          const n = id === PLAYER_SPAWN_ID ? this.spawnGroup : this.instanceNodes.get(id);
+          if (n) combinedBox.expandByObject(n);
+        });
+
+        if (!combinedBox.isEmpty()) {
+          const min = combinedBox.min;
+          const max = combinedBox.max;
+          const boxGeo = new THREE.BoxGeometry(max.x - min.x, max.y - min.y, max.z - min.z);
+          const dummy = new THREE.Mesh(boxGeo);
+          dummy.position.set((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2);
+          dummy.updateMatrixWorld();
+          this.selectionBox.setFromObject(dummy);
+          this.selectionBox.visible = true;
+          boxGeo.dispose();
+        } else {
+          this.selectionBox.visible = false;
+        }
+
+        if (unlockedNodes.length > 0) {
+          const centroid = new THREE.Vector3();
+          unlockedNodes.forEach((n) => centroid.add(n.position));
+          centroid.divideScalar(unlockedNodes.length);
+
+          this.multiPivot.position.copy(centroid);
+          this.multiPivot.rotation.set(0, 0, 0);
+          this.multiPivot.scale.set(1, 1, 1);
+          this.gizmo.attach(this.multiPivot);
+        } else {
+          this.gizmo.detach();
+        }
+      }
+
+      onGizmoDragStart() {
+        if (this.gizmo.object === this.multiPivot) {
+          const pivotInv = new THREE.Matrix4().copy(this.multiPivot.matrixWorld).invert();
+          const targets = [];
+          this.cb.getSelectedIds().forEach((id) => {
+            if (id === PLAYER_SPAWN_ID || this.cb.isLocked(id)) return;
+            const node = this.instanceNodes.get(id);
+            if (!node) return;
+            node.updateMatrixWorld();
+            const relMatrix = new THREE.Matrix4().multiplyMatrices(pivotInv, node.matrixWorld);
+            targets.push({ id, node, relMatrix });
+          });
+          this.multiTransformState = targets;
+        } else {
+          this.multiTransformState = null;
+        }
+      }
+
+      onGizmoObjectChange() {
+        if (this.gizmo.object === this.multiPivot && this.multiTransformState) {
+          this.multiPivot.updateMatrixWorld();
+          const updates = [];
+          for (const item of this.multiTransformState) {
+            const worldMat = new THREE.Matrix4().multiplyMatrices(this.multiPivot.matrixWorld, item.relMatrix);
+            const pos = new THREE.Vector3();
+            const quat = new THREE.Quaternion();
+            const scl = new THREE.Vector3();
+            worldMat.decompose(pos, quat, scl);
+            const euler = new THREE.Euler().setFromQuaternion(quat, 'XYZ');
+
+            item.node.position.copy(pos);
+            item.node.rotation.copy(euler);
+            item.node.scale.copy(scl);
+
+            updates.push({
+              id: item.id,
+              position: [roundClean(pos.x), roundClean(pos.y), roundClean(pos.z)],
+              rotationDegrees: [roundClean(radToDeg(euler.x)), roundClean(radToDeg(euler.y)), roundClean(radToDeg(euler.z))],
+              scale: [roundClean(scl.x), roundClean(scl.y), roundClean(scl.z)]
+            });
+          }
+          this.cb.onLiveTransform(updates);
+          return;
+        }
+
+        const obj = this.gizmo.object;
+        if (!obj) return;
+
+        if (obj === this.spawnGroup) {
+          this.selectionBox.setFromObject(this.spawnGroup);
+          this.cb.onLiveSpawnTransform({
+            position: [roundClean(obj.position.x), roundClean(obj.position.y), roundClean(obj.position.z)],
+            rotationDegrees: [
+              roundClean(radToDeg(obj.rotation.x)),
+              roundClean(radToDeg(obj.rotation.y)),
+              roundClean(radToDeg(obj.rotation.z))
+            ]
+          });
+        } else if (obj.userData.instanceId) {
+          this.selectionBox.setFromObject(obj);
+          this.cb.onLiveTransform([
+            {
+              id: obj.userData.instanceId,
+              position: [roundClean(obj.position.x), roundClean(obj.position.y), roundClean(obj.position.z)],
+              rotationDegrees: [
+                roundClean(radToDeg(obj.rotation.x)),
+                roundClean(radToDeg(obj.rotation.y)),
+                roundClean(radToDeg(obj.rotation.z))
+              ],
+              scale: [roundClean(obj.scale.x), roundClean(obj.scale.y), roundClean(obj.scale.z)]
+            }
+          ]);
+        }
+      }
+
+      onGizmoDragEnd() {
+        this.multiTransformState = null;
+        this.cb.onCommitTransform();
+      }
+
+      setSnapSettings(gridSnapEnabled, gridStep, rotSnapEnabled, rotStepDeg) {
+        this.gizmo.setTranslationSnap(gridSnapEnabled ? Math.max(0.01, gridStep) : null);
+        this.gizmo.setRotationSnap(rotSnapEnabled ? degToRad(rotStepDeg) : null);
+      }
+
+      setPlacementGhost(prototypeEntry, visible) {
+        while (this.ghostGroup.children.length > 0) {
+          this.ghostGroup.remove(this.ghostGroup.children[0]);
+        }
+        if (!visible || !prototypeEntry) {
+          this.ghostGroup.visible = false;
+          return;
+        }
+        const clone = prototypeEntry.scene.clone(true);
+        clone.traverse((child) => {
+          if (child.isMesh && child.material) {
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            const ghostMats = mats.map((m) => {
+              const cm = m.clone();
+              cm.transparent = true;
+              cm.opacity = 0.52;
+              return cm;
+            });
+            child.material = Array.isArray(child.material) ? ghostMats : ghostMats[0];
+          }
+        });
+        this.ghostGroup.add(clone);
+        this.ghostGroup.rotation.y = degToRad(this.ghostRotationY);
+        this.ghostGroup.visible = true;
+      }
+
+      rotateGhost(deltaDeg) {
+        this.ghostRotationY = (this.ghostRotationY + deltaDeg) % 360;
+        this.ghostGroup.rotation.y = degToRad(this.ghostRotationY);
+      }
+
+      setViewMode(mode) {
+        if (this.viewMode === mode) return;
+        this.viewMode = mode;
+        const target = this.orbit.target.clone();
+
+        if (mode === 'top') {
+          this.orthoCamera.position.set(target.x, 120, target.z);
+          this.orthoCamera.lookAt(target.x, 0, target.z);
+          this.activeCamera = this.orthoCamera;
+          this.orbit.object = this.orthoCamera;
+          this.orbit.enableRotate = false;
+          this.gizmo.camera = this.orthoCamera;
+          this.resize();
+        } else {
+          this.perspCamera.position.set(target.x + 22, 20, target.z + 22);
+          this.perspCamera.lookAt(target);
+          this.activeCamera = this.perspCamera;
+          this.orbit.object = this.perspCamera;
+          this.orbit.enableRotate = true;
+          this.gizmo.camera = this.perspCamera;
+          this.resize();
+        }
+        this.orbit.update();
+      }
+
+      frameTarget(selectedIds) {
+        const box = new THREE.Box3();
+        selectedIds.forEach((id) => {
+          const obj = id === PLAYER_SPAWN_ID ? this.spawnGroup : this.instanceNodes.get(id);
+          if (obj) box.expandByObject(obj);
+        });
+
+        if (box.isEmpty()) {
+          this.orbit.target.set(0, 0, 0);
+          if (this.viewMode === 'perspective') {
+            this.perspCamera.position.set(22, 20, 22);
+          } else {
+            this.orthoCamera.position.set(0, 120, 0);
+            this.orthoSize = 35;
+            this.resize();
+          }
+          this.orbit.update();
+          return;
+        }
+
+        const center = new THREE.Vector3();
+        const size = new THREE.Vector3();
+        box.getCenter(center);
+        box.getSize(size);
+        const radius = Math.max(size.length() * 0.85, 3);
+
+        this.orbit.target.copy(center);
+        if (this.viewMode === 'perspective') {
+          const dir = new THREE.Vector3(1, 0.85, 1).normalize();
+          this.perspCamera.position.copy(center).addScaledVector(dir, radius * 1.6);
+        } else {
+          this.orthoCamera.position.set(center.x, 120, center.z);
+          this.orthoSize = Math.max(radius * 1.4, 6);
+          this.resize();
+        }
+        this.orbit.update();
+      }
+
+      updatePointerNDC(event) {
+        const rect = this.canvas.getBoundingClientRect();
+        this.pointerNDC.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        this.pointerNDC.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      raycastGround(event) {
+        this.updatePointerNDC(event);
+        this.raycaster.setFromCamera(this.pointerNDC, this.activeCamera);
+        const hit = new THREE.Vector3();
+        if (this.raycaster.ray.intersectPlane(this.groundPlane, hit)) {
+          return hit;
+        }
+        return null;
+      }
+
+      bindEvents() {
+        window.addEventListener('resize', () => this.resize());
+
+        this.canvas.addEventListener('pointermove', (e) => {
+          const groundHit = this.raycastGround(e);
+          if (groundHit) {
+            const snapped = this.cb.applySnap(groundHit.x, 0, groundHit.z);
+            this.cb.onCursorMove(snapped[0], snapped[1], snapped[2]);
+            if (this.ghostGroup.visible) {
+              this.ghostGroup.position.set(snapped[0], snapped[1], snapped[2]);
+            }
+          }
+        });
+
+        this.canvas.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          this.pointerDownPos.set(e.clientX, e.clientY);
+        });
+
+        this.canvas.addEventListener('pointerup', (e) => {
+          if (e.button !== 0) return;
+          if (this.gizmo.dragging) return;
+
+          const dist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
+          if (dist > 4) return; // Ignore camera orbit drags
+
+          // If in Placement Mode, place active asset on ground
+          if (this.cb.isPlacing()) {
+            const hit = this.raycastGround(e);
+            if (hit) {
+              const snapped = this.cb.applySnap(hit.x, 0, hit.z);
+              this.cb.onPlaceAt(snapped, this.ghostRotationY);
+            }
+            return;
+          }
+
+          // Otherwise perform object picking
+          this.updatePointerNDC(e);
+          this.raycaster.setFromCamera(this.pointerNDC, this.activeCamera);
+
+          const pickTargets = [this.spawnGroup];
+          this.instanceNodes.forEach((node) => {
+            if (node.visible) pickTargets.push(node);
+          });
+
+          const hits = this.raycaster.intersectObjects(pickTargets, true);
+          let pickedId = null;
+
+          for (const h of hits) {
+            let curr = h.object;
+            while (curr && curr !== this.scene) {
+              if (curr.name === '__collision_helper__') {
+                curr = null;
+                break;
+              }
+              if (curr.userData && curr.userData.isPlayerSpawn) {
+                pickedId = PLAYER_SPAWN_ID;
+                break;
+              }
+              if (curr.userData && curr.userData.instanceId) {
+                pickedId = curr.userData.instanceId;
+                break;
+              }
+              curr = curr.parent;
+            }
+            if (pickedId) break;
+          }
+
+          this.cb.onViewportPick(pickedId, e.shiftKey || e.ctrlKey || e.metaKey);
+        });
+      }
+
+      resize() {
+        const parent = this.canvas.parentElement;
+        if (!parent) return;
+        const w = parent.clientWidth;
+        const h = parent.clientHeight;
+        if (w === 0 || h === 0) return;
+
+        const aspect = w / h;
+        this.perspCamera.aspect = aspect;
+        this.perspCamera.updateProjectionMatrix();
+
+        this.orthoCamera.left = -this.orthoSize * aspect;
+        this.orthoCamera.right = this.orthoSize * aspect;
+        this.orthoCamera.top = this.orthoSize;
+        this.orthoCamera.bottom = -this.orthoSize;
+        this.orthoCamera.updateProjectionMatrix();
+
+        this.renderer.setSize(w, h, false);
+      }
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+        this.orbit.update();
+        if (this.selectionBox.visible && this.gizmo.object && this.gizmo.object !== this.multiPivot) {
+          this.selectionBox.update();
+        }
+        this.renderer.render(this.scene, this.activeCamera);
+      }
+    }
+
+    /* ========================================================================
+       5. VALIDATION & JSON SERIALIZATION / MIGRATION
+       ======================================================================== */
+    function buildCleanExportObject(state) {
+      const payload = {
+        format: MAP_FORMAT,
+        version: MAP_VERSION,
+        map: {
+          id: state.map.id.trim(),
+          name: state.map.name.trim(),
+          size: [roundClean(state.map.size[0]), roundClean(state.map.size[1])],
+          gridSize: roundClean(state.map.gridSize)
+        },
+        assets: state.assets.map((a) => ({
+          id: a.id.trim(),
+          category: a.category,
+          path: a.path.trim()
+        })),
+        playerSpawn: {
+          position: state.playerSpawn.position.map((v) => roundClean(v)),
+          rotationDegrees: state.playerSpawn.rotationDegrees.map((v) => roundClean(v))
+        },
+        placements: state.placements.map((p) => {
+          const out = {
+            instanceId: p.instanceId.trim(),
+            assetId: p.assetId.trim(),
+            category: p.category,
+            role: p.role,
+            position: p.position.map((v) => roundClean(v)),
+            rotationDegrees: p.rotationDegrees.map((v) => roundClean(v)),
+            scale: p.scale.map((v) => roundClean(v))
+          };
+          if (p.groupId) {
+            out.groupId = p.groupId;
+          }
+          if (p.interactionId && p.interactionId.trim()) {
+            out.interactionId = p.interactionId.trim();
+          }
+          if (p.collision && p.collision.type && p.collision.type !== 'none') {
+            out.collision = {
+              type: p.collision.type,
+              size: p.collision.size.map((v) => roundClean(v))
+            };
+          }
+          return out;
+        })
+      };
+
+      if (state.groups && state.groups.length > 0) {
+        payload.groups = state.groups.map((g) => ({ id: g.id, name: g.name }));
+      }
+
+      return payload;
+    }
+
+    function validateMapState(state, assetManager) {
+      const errors = [];
+      const warnings = [];
+
+      // 1. Map metadata checks
+      if (!state.map.id || !state.map.id.trim()) {
+        errors.push('Map ID cannot be empty.');
+      }
+      if (!Number.isFinite(state.map.size[0]) || state.map.size[0] <= 0 ||
+          !Number.isFinite(state.map.size[1]) || state.map.size[1] <= 0) {
+        errors.push('Map size dimensions [width, depth] must be positive numbers.');
+      }
+      if (!Number.isFinite(state.map.gridSize) || state.map.gridSize <= 0) {
+        errors.push('Map gridSize must be a positive number.');
+      }
+
+      // 2. Empty map rule
+      if (!state.placements || state.placements.length === 0) {
+        errors.push('Cannot export an empty map. Place at least one model instance first.');
+      }
+
+      // 3. Asset registry checks
+      const assetMap = new Map();
+      state.assets.forEach((asset, idx) => {
+        const id = (asset.id || '').trim();
+        if (!id) {
+          errors.push(`Asset at index ${idx} is missing a stable ID.`);
+          return;
+        }
+        if (assetMap.has(id)) {
+          errors.push(`Duplicate asset ID detected: "${id}".`);
+        }
+        assetMap.set(id, asset);
+
+        if (!asset.path || !asset.path.trim()) {
+          errors.push(`Asset "${id}" has an empty project-relative path.`);
+        } else if (/^([a-zA-Z]:\\|\\\\|file:\/\/|blob:)/.test(asset.path.trim())) {
+          errors.push(`Asset "${id}" uses an absolute or browser URL path ("${asset.path}"). Use a project-relative path.`);
+        }
+
+        const proto = assetManager.cache.get(id);
+        if (!proto || proto.status !== 'loaded') {
+          warnings.push(`Asset "${id}" has no verified GLB file loaded in this session (${asset.path}).`);
+        }
+      });
+
+      // 4. Player spawn bounds & numeric checks
+      const halfX = state.map.size[0] / 2;
+      const halfZ = state.map.size[1] / 2;
+      const [sx, sy, sz] = state.playerSpawn.position;
+      if (![sx, sy, sz].every(Number.isFinite)) {
+        errors.push('Player Spawn has invalid non-numeric position coordinates.');
+      } else if (Math.abs(sx) > halfX || Math.abs(sz) > halfZ) {
+        warnings.push(`Player Spawn (${sx}, ${sz}) is outside map boundaries (±${halfX}m, ±${halfZ}m).`);
+      }
+
+      // 5. Instance checks: duplicate IDs, missing assets, invalid transforms, out-of-bounds
+      const seenInstances = new Set();
+      state.placements.forEach((p, idx) => {
+        const iid = (p.instanceId || '').trim();
+        if (!iid) {
+          errors.push(`Placement #${idx + 1} has an empty instanceId.`);
+        } else if (seenInstances.has(iid)) {
+          errors.push(`Duplicate instanceId detected: "${iid}".`);
+        }
+        seenInstances.add(iid);
+
+        if (!p.assetId || !assetMap.has(p.assetId)) {
+          errors.push(`Instance "${iid || `#${idx + 1}`}" references missing assetId "${p.assetId}".`);
+        }
+
+        const validPos = Array.isArray(p.position) && p.position.length === 3 && p.position.every(Number.isFinite);
+        const validRot = Array.isArray(p.rotationDegrees) && p.rotationDegrees.length === 3 && p.rotationDegrees.every(Number.isFinite);
+        const validScl = Array.isArray(p.scale) && p.scale.length === 3 && p.scale.every((v) => Number.isFinite(v) && v > 0);
+
+        if (!validPos || !validRot || !validScl) {
+          errors.push(`Instance "${iid}" contains invalid transform values (NaN or non-positive scale).`);
+        } else {
+          const [px, py, pz] = p.position;
+          if (Math.abs(px) > halfX || Math.abs(pz) > halfZ || py < -0.5) {
+            warnings.push(`Instance "${iid}" at [${px}, ${py}, ${pz}] lies outside playable map bounds.`);
+          }
+        }
+      });
+
+      return { errors, warnings, isValid: errors.length === 0 };
+    }
+
+    /** Parse and migrate incoming map JSON into internal editor state */
+    function parseAndMigrateMapJson(rawText) {
+      let data;
+      try {
+        data = JSON.parse(rawText);
+      } catch (e) {
+        throw new Error(`Invalid JSON syntax: ${e.message}`);
+      }
+
+      if (!data || typeof data !== 'object') {
+        throw new Error('Map file root must be a JSON object.');
+      }
+
+      if (data.format !== MAP_FORMAT) {
+        throw new Error(`Unsupported map format "${data.format}". Expected "${MAP_FORMAT}".`);
+      }
+
+      const version = Number(data.version || 1);
+      if (version > MAP_VERSION) {
+        throw new Error(`Map version ${version} is newer than this editor (v${MAP_VERSION}).`);
+      }
+
+      // Version 1 normalization (future migrations can branch here cleanly)
+      const mapMeta = data.map || {};
+      const size = Array.isArray(mapMeta.size) && mapMeta.size.length === 2
+        ? [Math.max(1, Number(mapMeta.size[0]) || 100), Math.max(1, Number(mapMeta.size[1]) || 100)]
+        : [100, 100];
+
+      const assets = Array.isArray(data.assets)
+        ? data.assets.map((a, i) => {
+            const id = String(a.id || `asset_${i + 1}`).trim();
+            const category = GAME_CATEGORIES.includes(a.category) ? a.category : 'props';
+            return {
+              id,
+              category,
+              name: humanizeId(id),
+              path: String(a.path || `assets/generated/models/${category}/${id}.glb`).trim()
+            };
+          })
+        : [];
+
+      const assetCategoryMap = new Map(assets.map((a) => [a.id, a.category]));
+
+      const rawSpawn = data.playerSpawn || {};
+      const playerSpawn = {
+        position: Array.isArray(rawSpawn.position) && rawSpawn.position.length === 3
+          ? rawSpawn.position.map((v) => Number(v) || 0)
+          : [0, 0, 0],
+        rotationDegrees: Array.isArray(rawSpawn.rotationDegrees) && rawSpawn.rotationDegrees.length === 3
+          ? rawSpawn.rotationDegrees.map((v) => Number(v) || 0)
+          : [0, 0, 0]
+      };
+
+      const placements = Array.isArray(data.placements)
+        ? data.placements.map((p, i) => {
+            const assetId = String(p.assetId || '').trim();
+            const category = GAME_CATEGORIES.includes(p.category)
+              ? p.category
+              : (assetCategoryMap.get(assetId) || 'props');
+            const role = INSTANCE_ROLES.includes(p.role) ? p.role : 'static prop';
+
+            let collision = { type: 'none', size: [1, 1, 1] };
+            if (p.collision && p.collision.type && p.collision.type !== 'none') {
+              if (p.collision.type === 'cylinder') {
+                const sz = Array.isArray(p.collision.size)
+                  ? p.collision.size
+                  : [Number(p.collision.radius) || 0.5, Number(p.collision.height) || 1.5];
+                collision = { type: 'cylinder', size: [Number(sz[0]) || 0.5, Number(sz[1]) || 1.5] };
+              } else {
+                const sz = Array.isArray(p.collision.size) ? p.collision.size : [1, 1, 1];
+                collision = {
+                  type: 'box',
+                  size: [Number(sz[0]) || 1, Number(sz[1]) || 1, Number(sz[2]) || 1]
+                };
+              }
+            }
+
+            return {
+              instanceId: String(p.instanceId || `${assetId || 'obj'}_${String(i + 1).padStart(3, '0')}`).trim(),
+              assetId,
+              category,
+              role,
+              position: Array.isArray(p.position) && p.position.length === 3 ? p.position.map((v) => Number(v) || 0) : [0, 0, 0],
+              rotationDegrees: Array.isArray(p.rotationDegrees) && p.rotationDegrees.length === 3 ? p.rotationDegrees.map((v) => Number(v) || 0) : [0, 0, 0],
+              scale: Array.isArray(p.scale) && p.scale.length === 3 ? p.scale.map((v) => Number(v) || 1) : [1, 1, 1],
+              collision,
+              interactionId: p.interactionId ? String(p.interactionId) : '',
+              groupId: p.groupId ? String(p.groupId) : ''
+            };
+          })
+        : [];
+
+      const groups = Array.isArray(data.groups)
+        ? data.groups.map((g, i) => ({
+            id: String(g.id || `group_${i + 1}`),
+            name: String(g.name || `Group ${i + 1}`)
+          }))
+        : [];
+
+      return {
+        map: {
+          id: String(mapMeta.id || 'untitled_map').trim(),
+          name: String(mapMeta.name || 'Untitled Map').trim(),
+          size,
+          gridSize: Math.max(0.1, Number(mapMeta.gridSize) || 1)
+        },
+        assets,
+        playerSpawn,
+        placements,
+        groups
+      };
+    }
+
+    /* ========================================================================
+       6. MAIN EDITOR CONTROLLER
+       ======================================================================== */
+    class MapBuilderApp {
+      constructor() {
+        this.state = this.createDefaultState();
+        this.activeAssetId = null;
+        this.selectedIds = [];
+        this.hiddenIds = new Set();
+        this.lockedIds = new Set();
+        this.collapsedGroups = new Set();
+
+        this.gizmoMode = 'translate'; // 'translate' | 'rotate' | 'scale'
+        this.isPlacing = false;
+        this.gridSnap = true;
+        this.snapStep = 1;
+        this.rotSnap = true;
+        this.rotStep = 15;
+        this.uniformScaleLock = true;
+        this.hierarchyFilter = '';
+
+        this.history = new HistoryManager(50);
+        this.assets = new AssetManager();
+
+        this.viewport = new Viewport3D(document.getElementById('viewport-canvas'), {
+          getSelectedIds: () => this.selectedIds,
+          isLocked: (id) => this.lockedIds.has(id),
+          isPlacing: () => this.isPlacing,
+          applySnap: (x, y, z) => this.applyGridSnap(x, y, z),
+          onCursorMove: (x, y, z) => this.updateCursorReadout(x, y, z),
+          onPlaceAt: (pos, rotY) => this.placeInstanceAt(pos, rotY),
+          onViewportPick: (id, additive) => this.handleViewportPick(id, additive),
+          onLiveTransform: (updates) => this.handleLiveTransform(updates),
+          onLiveSpawnTransform: (spawnUpdate) => this.handleLiveSpawnTransform(spawnUpdate),
+          onCommitTransform: () => {
+            this.recordHistory();
+            this.renderInspector();
+          }
+        });
+
+        this.bindUI();
+        this.recordHistory();
+        this.fullSync();
+      }
+
+      createDefaultState() {
+        return {
+          map: {
+            id: 'testing_grounds',
+            name: 'Testing Grounds',
+            size: [100, 100],
+            gridSize: 1
+          },
+          assets: [],
+          playerSpawn: {
+            position: [0, 0, 0],
+            rotationDegrees: [0, 0, 0]
+          },
+          placements: [],
+          groups: []
+        };
+      }
+
+      /* ----------------------------------------------------------------------
+         HISTORY & SNAPSHOTS
+         ---------------------------------------------------------------------- */
+      getSnapshot() {
+        return {
+          map: deepClone(this.state.map),
+          assets: deepClone(this.state.assets),
+          playerSpawn: deepClone(this.state.playerSpawn),
+          placements: deepClone(this.state.placements),
+          groups: deepClone(this.state.groups),
+          selectedIds: [...this.selectedIds]
+        };
+      }
+
+      recordHistory() {
+        this.history.push(this.getSnapshot());
+        this.updateHistoryButtons();
+      }
+
+      restoreSnapshot(snap) {
+        this.state.map = deepClone(snap.map);
+        this.state.assets = deepClone(snap.assets);
+        this.state.playerSpawn = deepClone(snap.playerSpawn);
+        this.state.placements = deepClone(snap.placements);
+        this.state.groups = deepClone(snap.groups || []);
+        this.selectedIds = [...(snap.selectedIds || [])];
+        this.updateHistoryButtons();
+        this.fullSync();
+      }
+
+      undo() {
+        const snap = this.history.undo();
+        if (snap) {
+          this.restoreSnapshot(snap);
+          this.showToast('Undid last action');
+        }
+      }
+
+      redo() {
+        const snap = this.history.redo();
+        if (snap) {
+          this.restoreSnapshot(snap);
+          this.showToast('Redid action');
+        }
+      }
+
+      updateHistoryButtons() {
+        document.getElementById('btn-undo').disabled = !this.history.canUndo();
+        document.getElementById('btn-redo').disabled = !this.history.canRedo();
+      }
+
+      /* ----------------------------------------------------------------------
+         FULL SCENE & UI SYNCHRONIZATION
+         ---------------------------------------------------------------------- */
+      fullSync() {
+        // 1. Grid & Bounds
+        this.viewport.updateMapGridAndBounds(
+          this.state.map.size[0],
+          this.state.map.size[1],
+          this.state.map.gridSize
+        );
+        this.viewport.setSnapSettings(this.gridSnap, this.snapStep, this.rotSnap, this.rotStep);
+
+        // 2. Player Spawn
+        this.viewport.updatePlayerSpawn(this.state.playerSpawn);
+
+        // 3. Reconcile 3D Instance Nodes
+        const activeInstanceIds = new Set(this.state.placements.map((p) => p.instanceId));
+        for (const existingId of Array.from(this.viewport.instanceNodes.keys())) {
+          if (!activeInstanceIds.has(existingId)) {
+            this.viewport.removeInstanceNode(existingId);
+          }
+        }
+
+        for (const placement of this.state.placements) {
+          const proto = this.assets.getPrototype(placement.assetId);
+          this.viewport.syncInstanceNode(placement, proto, this.hiddenIds.has(placement.instanceId));
+        }
+
+        // 4. Filter invalid selections
+        this.selectedIds = this.selectedIds.filter(
+          (id) => id === PLAYER_SPAWN_ID || activeInstanceIds.has(id)
+        );
+        if (this.activeAssetId && !this.state.assets.some((a) => a.id === this.activeAssetId)) {
+          this.activeAssetId = this.state.assets[0]?.id || null;
+        }
+
+        // 5. Gizmos & Banner
+        this.viewport.updateSelectionVisuals(
+          this.selectedIds,
+          this.lockedIds,
+          this.gizmoMode,
+          this.isPlacing
+        );
+        this.updateViewportBanner();
+
+        // 6. Render Panels
+        this.renderAssetLibrary();
+        this.renderManifestSnippet();
+        this.renderHierarchy();
+        this.renderInspector();
+        this.updateToolbarStates();
+        this.updateSceneStats();
+      }
+
+      updateToolbarStates() {
+        document.getElementById('tool-translate').classList.toggle('active', !this.isPlacing && this.gizmoMode === 'translate');
+        document.getElementById('tool-rotate').classList.toggle('active', !this.isPlacing && this.gizmoMode === 'rotate');
+        document.getElementById('tool-scale').classList.toggle('active', !this.isPlacing && this.gizmoMode === 'scale');
+        document.getElementById('tool-place').classList.toggle('active', this.isPlacing);
+        document.getElementById('btn-select-spawn').classList.toggle(
+          'active',
+          this.selectedIds.length === 1 && this.selectedIds[0] === PLAYER_SPAWN_ID
+        );
+
+        const instanceSelections = this.selectedIds.filter((id) => id !== PLAYER_SPAWN_ID);
+        document.getElementById('btn-duplicate').disabled = instanceSelections.length === 0;
+        document.getElementById('btn-delete').disabled = instanceSelections.length === 0;
+        document.getElementById('btn-group-selected').disabled = instanceSelections.length < 1;
+
+        const hasGroupedSelection = instanceSelections.some((id) => {
+          const inst = this.state.placements.find((p) => p.instanceId === id);
+          return inst && Boolean(inst.groupId);
+        });
+        document.getElementById('btn-ungroup-selected').disabled = !hasGroupedSelection;
+      }
+
+      updateViewportBanner() {
+        const banner = document.getElementById('viewport-banner');
+        const text = document.getElementById('viewport-banner-text');
+        const btn = document.getElementById('btn-banner-action');
+
+        if (this.isPlacing && this.activeAssetId) {
+          banner.className = 'viewport-banner';
+          text.textContent = `Placing "${this.activeAssetId}" — Click ground to place • Press [Q] to rotate 90° • [Esc] to exit`;
+          btn.style.display = 'inline-flex';
+          return;
+        }
+
+        // Check for missing or broken assets currently used or registered
+        const missingAssets = this.state.assets.filter((a) => {
+          const proto = this.assets.cache.get(a.id);
+          return !proto || proto.status !== 'loaded';
+        });
+
+        if (missingAssets.length > 0 && this.state.placements.length > 0) {
+          banner.className = 'viewport-banner warning';
+          text.textContent = `⚠ ${missingAssets.length} asset(s) missing GLB files (${missingAssets.map((a) => a.id).join(', ')}). Drop .glb files into Asset Library to preview.`;
+          btn.style.display = 'none';
+          return;
+        }
+
+        banner.className = 'viewport-banner hidden';
+      }
+
+      updateCursorReadout(x, y, z) {
+        document.getElementById('hud-cursor-coords').textContent =
+          `Cursor: X ${x.toFixed(2)}m, Y ${y.toFixed(2)}m, Z ${z.toFixed(2)}m`;
+      }
+
+      updateSceneStats() {
+        const [w, d] = this.state.map.size;
+        document.getElementById('hud-scene-stats').textContent =
+          `Map: ${w}×${d}m (Grid ${this.state.map.gridSize}m) • Instances: ${this.state.placements.length}`;
+      }
+
+      showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s';
+          setTimeout(() => toast.remove(), 260);
+        }, 3200);
+      }
+
+      /* ----------------------------------------------------------------------
+         ASSET LIBRARY MANAGEMENT
+         ---------------------------------------------------------------------- */
+      generateUniqueAssetId(baseSlug) {
+        let candidate = slugifyId(baseSlug);
+        let counter = 2;
+        const existing = new Set(this.state.assets.map((a) => a.id));
+        while (existing.has(candidate)) {
+          candidate = `${slugifyId(baseSlug)}_${counter++}`;
+        }
+        return candidate;
+      }
+
+      inferCategoryFromFilename(filename) {
+        const lower = filename.toLowerCase();
+        if (/(chair|table|cabinet|bed|desk|sofa|shelf|couch|locker)/.test(lower)) return 'furniture';
+        if (/(tree|rock|wall|floor|road|grass|bush|fence|building|house|terrain)/.test(lower)) return 'environment';
+        if (/(gun|rifle|pistol|knife|axe|bat|shotgun|ammo|weapon|sword)/.test(lower)) return 'weapons';
+        if (/(medkit|bandage|food|water|can|loot|pack|crate|supply)/.test(lower)) return 'loot';
+        if (/(zombie|enemy|walker|mutant|infected|boss)/.test(lower)) return 'enemies';
+        if (/(player|survivor|character|hero)/.test(lower)) return 'player';
+        return 'props';
+      }
+
+      async handleImportGlbFiles(fileList) {
+        const files = Array.from(fileList).filter((f) => /\.(glb|gltf)$/i.test(f.name));
+        if (files.length === 0) {
+          this.showToast('Please select .glb or .gltf model files.', 'warning');
+          return;
+        }
+
+        for (const file of files) {
+          const baseSlug = slugifyId(file.name);
+          // Check if an existing asset matches this filename/slug (e.g., after loading a JSON map!)
+          const matchingExisting = this.state.assets.find(
+            (a) => a.id === baseSlug || a.path.toLowerCase().endsWith(`/${file.name.toLowerCase()}`)
+          );
+
+          if (matchingExisting) {
+            const entry = await this.assets.loadFromFile(file, matchingExisting.id);
+            this.activeAssetId = matchingExisting.id;
+            if (entry.status === 'loaded') {
+              this.showToast(`Linked GLB to "${matchingExisting.id}"`, 'success');
+            } else {
+              this.showToast(`Error loading "${file.name}": ${entry.errorMsg}`, 'error');
+            }
+          } else {
+            const id = this.generateUniqueAssetId(baseSlug);
+            const category = this.inferCategoryFromFilename(file.name);
+            const assetDef = {
+              id,
+              category,
+              name: humanizeId(id),
+              path: `assets/generated/models/${category}/${id}.glb`
+            };
+            this.state.assets.push(assetDef);
+            const entry = await this.assets.loadFromFile(file, id);
+            this.activeAssetId = id;
+            if (entry.status === 'loaded') {
+              this.showToast(`Imported "${id}"`, 'success');
+            } else {
+              this.showToast(`Failed to parse "${file.name}": ${entry.errorMsg}`, 'error');
+            }
+          }
+        }
+
+        this.recordHistory();
+        this.fullSync();
+      }
+
+      addStubAssetReference() {
+        const id = this.generateUniqueAssetId('new_model');
+        const category = 'props';
+        this.state.assets.push({
+          id,
+          category,
+          name: humanizeId(id),
+          path: `assets/generated/models/${category}/${id}.glb`
+        });
+        this.activeAssetId = id;
+        this.recordHistory();
+        this.fullSync();
+        this.showToast(`Added asset reference "${id}"`);
+      }
+
+      removeAsset(assetId) {
+        const inUseCount = this.state.placements.filter((p) => p.assetId === assetId).length;
+        if (inUseCount > 0) {
+          this.showToast(`Cannot remove "${assetId}" while ${inUseCount} instance(s) use it.`, 'error');
+          return;
+        }
+        this.state.assets = this.state.assets.filter((a) => a.id !== assetId);
+        this.assets.cache.delete(assetId);
+        if (this.activeAssetId === assetId) {
+          this.activeAssetId = this.state.assets[0]?.id || null;
+          if (!this.activeAssetId) this.exitPlacementMode();
+        }
+        this.recordHistory();
+        this.fullSync();
+      }
+
+      renderAssetLibrary() {
+        const listEl = document.getElementById('asset-list');
+        const editorCard = document.getElementById('asset-editor-card');
+
+        if (this.state.assets.length === 0) {
+          listEl.innerHTML = `<div class="empty-state">No assets registered yet.<br/>Drop <b>.glb</b> files above or click <b>+ Import GLB</b>.</div>`;
+          editorCard.style.display = 'none';
+          return;
+        }
+
+        listEl.innerHTML = this.state.assets
+          .map((asset) => {
+            const proto = this.assets.getPrototype(asset.id);
+            const isSelected = asset.id === this.activeAssetId;
+            let statusBadge = `<span class="badge badge-missing">NO GLB</span>`;
+            if (proto.status === 'loaded') statusBadge = `<span class="badge badge-ok">GLB OK</span>`;
+            if (proto.status === 'error') statusBadge = `<span class="badge badge-error">ERROR</span>`;
+
+            return `
+              <div class="asset-item ${isSelected ? 'selected' : ''}" data-asset-id="${escapeHtml(asset.id)}">
+                <div class="asset-item-header">
+                  <span class="asset-name" title="${escapeHtml(asset.name)}">${escapeHtml(asset.name)}</span>
+                  <div style="display:flex; gap:4px;">
+                    <span class="badge badge-cat">${escapeHtml(asset.category)}</span>
+                    ${statusBadge}
+                  </div>
+                </div>
+                <div class="asset-meta-path" title="${escapeHtml(asset.path)}">${escapeHtml(asset.path)}</div>
+              </div>
+            `;
+          })
+          .join('');
+
+        listEl.querySelectorAll('.asset-item').forEach((el) => {
+          el.addEventListener('click', () => {
+            this.activeAssetId = el.dataset.assetId;
+            this.enterPlacementMode();
+            this.renderAssetLibrary();
+          });
+        });
+
+        const activeAsset = this.state.assets.find((a) => a.id === this.activeAssetId);
+        if (!activeAsset) {
+          editorCard.style.display = 'none';
+          return;
+        }
+
+        editorCard.style.display = 'block';
+        document.getElementById('asset-edit-name').value = activeAsset.name;
+        document.getElementById('asset-edit-id').value = activeAsset.id;
+        document.getElementById('asset-edit-category').value = activeAsset.category;
+        document.getElementById('asset-edit-path').value = activeAsset.path;
+
+        const proto = this.assets.getPrototype(activeAsset.id);
+        const dimHint = document.getElementById('asset-dimensions-hint');
+        if (proto.status === 'loaded') {
+          dimHint.textContent = `Bounds: ${proto.size.x.toFixed(2)}×${proto.size.y.toFixed(2)}×${proto.size.z.toFixed(2)}m`;
+        } else if (proto.status === 'error') {
+          dimHint.textContent = proto.errorMsg || 'Model load error';
+        } else {
+          dimHint.textContent = 'Drop matching .glb to preview';
+        }
+      }
+
+      renderManifestSnippet() {
+        const snippetEl = document.getElementById('manifest-snippet');
+        if (this.state.assets.length === 0) {
+          snippetEl.textContent = '// Import assets to generate\n// your game manifest snippet.';
+          return;
+        }
+
+        const grouped = {};
+        for (const cat of GAME_CATEGORIES) {
+          const items = this.state.assets.filter((a) => a.category === cat);
+          if (items.length > 0) {
+            grouped[cat] = {};
+            for (const item of items) {
+              grouped[cat][item.id] = item.path;
+            }
+          }
+        }
+        snippetEl.textContent = JSON.stringify(grouped, null, 2);
+      }
+
+      /* ----------------------------------------------------------------------
+         PLACEMENT & INSTANCE OPERATIONS
+         ---------------------------------------------------------------------- */
+      applyGridSnap(x, y, z) {
+        if (!this.gridSnap) return [roundClean(x), roundClean(y), roundClean(z)];
+        const step = Math.max(0.01, this.snapStep || 1);
+        return [
+          roundClean(Math.round(x / step) * step),
+          roundClean(Math.round(y / step) * step),
+          roundClean(Math.round(z / step) * step)
+        ];
+      }
+
+      enterPlacementMode() {
+        if (!this.activeAssetId && this.state.assets.length > 0) {
+          this.activeAssetId = this.state.assets[0].id;
+        }
+        if (!this.activeAssetId) {
+          this.showToast('Import or register an asset in the Asset Library first.', 'warning');
+          return;
+        }
+        this.isPlacing = true;
+        const proto = this.assets.getPrototype(this.activeAssetId);
+        this.viewport.setPlacementGhost(proto, true);
+        this.viewport.updateSelectionVisuals([], this.lockedIds, this.gizmoMode, true);
+        this.updateToolbarStates();
+        this.updateViewportBanner();
+      }
+
+      exitPlacementMode() {
+        if (!this.isPlacing) return;
+        this.isPlacing = false;
+        this.viewport.setPlacementGhost(null, false);
+        this.viewport.updateSelectionVisuals(this.selectedIds, this.lockedIds, this.gizmoMode, false);
+        this.updateToolbarStates();
+        this.updateViewportBanner();
+      }
+
+      generateUniqueInstanceId(assetId) {
+        const base = slugifyId(assetId);
+        const existing = new Set(this.state.placements.map((p) => p.instanceId));
+        let counter = 1;
+        while (true) {
+          const candidate = `${base}_${String(counter).padStart(3, '0')}`;
+          if (!existing.has(candidate)) return candidate;
+          counter++;
+        }
+      }
+
+      defaultRoleForCategory(category) {
+        switch (category) {
+          case 'furniture': return 'furniture';
+          case 'weapons':
+          case 'loot': return 'pickup';
+          case 'environment': return 'static prop';
+          default: return 'static prop';
+        }
+      }
+
+      placeInstanceAt(position, rotationYDeg = 0) {
+        const asset = this.state.assets.find((a) => a.id === this.activeAssetId);
+        if (!asset) return;
+
+        const instanceId = this.generateUniqueInstanceId(asset.id);
+        const proto = this.assets.getPrototype(asset.id);
+        const defaultBoxSize = proto.status === 'loaded'
+          ? [
+              Math.max(0.1, roundClean(proto.size.x, 2)),
+              Math.max(0.1, roundClean(proto.size.y, 2)),
+              Math.max(0.1, roundClean(proto.size.z, 2))
+            ]
+          : [1, 1, 1];
+
+        const placement = {
+          instanceId,
+          assetId: asset.id,
+          category: asset.category,
+          role: this.defaultRoleForCategory(asset.category),
+          position: [roundClean(position[0]), roundClean(position[1]), roundClean(position[2])],
+          rotationDegrees: [0, roundClean(rotationYDeg), 0],
+          scale: [1, 1, 1],
+          collision: {
+            type: 'box',
+            size: defaultBoxSize
+          },
+          interactionId: '',
+          groupId: ''
+        };
+
+        this.state.placements.push(placement);
+        this.recordHistory();
+        this.fullSync();
+      }
+
+      duplicateSelected() {
+        const idsToDup = this.selectedIds.filter((id) => id !== PLAYER_SPAWN_ID);
+        if (idsToDup.length === 0) return;
+
+        const newSelection = [];
+        const offset = Math.max(0.5, this.snapStep || 1);
+
+        for (const id of idsToDup) {
+          const orig = this.state.placements.find((p) => p.instanceId === id);
+          if (!orig) continue;
+          const copy = deepClone(orig);
+          copy.instanceId = this.generateUniqueInstanceId(orig.assetId);
+          copy.position[0] = roundClean(copy.position[0] + offset);
+          this.state.placements.push(copy);
+          newSelection.push(copy.instanceId);
+        }
+
+        this.selectedIds = newSelection;
+        this.recordHistory();
+        this.fullSync();
+        this.showToast(`Duplicated ${newSelection.length} instance(s)`);
+      }
+
+      deleteSelected() {
+        const idsToDelete = new Set(
+          this.selectedIds.filter((id) => id !== PLAYER_SPAWN_ID && !this.lockedIds.has(id))
+        );
+        if (idsToDelete.size === 0) {
+          if (this.selectedIds.some((id) => this.lockedIds.has(id))) {
+            this.showToast('Locked instances cannot be deleted.', 'warning');
+          }
+          return;
+        }
+
+        this.state.placements = this.state.placements.filter((p) => !idsToDelete.has(p.instanceId));
+        this.selectedIds = this.selectedIds.filter((id) => !idsToDelete.has(id));
+        this.cleanupEmptyGroups();
+        this.recordHistory();
+        this.fullSync();
+        this.showToast(`Deleted ${idsToDelete.size} instance(s)`);
+      }
+
+      /* ----------------------------------------------------------------------
+         SELECTION & TRANSFORM HANDLERS
+         ---------------------------------------------------------------------- */
+      handleViewportPick(pickedId, additive) {
+        if (!pickedId) {
+          if (!additive) {
+            this.selectedIds = [];
+            this.onSelectionChanged();
+          }
+          return;
+        }
+
+        if (pickedId === PLAYER_SPAWN_ID) {
+          this.selectedIds = [PLAYER_SPAWN_ID];
+          this.onSelectionChanged();
+          return;
+        }
+
+        // Remove Player Spawn when selecting scene instances
+        let next = this.selectedIds.filter((id) => id !== PLAYER_SPAWN_ID);
+
+        if (additive) {
+          if (next.includes(pickedId)) {
+            next = next.filter((id) => id !== pickedId);
+          } else {
+            next.push(pickedId);
+          }
+        } else {
+          next = [pickedId];
+        }
+
+        this.selectedIds = next;
+        this.onSelectionChanged();
+      }
+
+      onSelectionChanged() {
+        this.viewport.updateSelectionVisuals(
+          this.selectedIds,
+          this.lockedIds,
+          this.gizmoMode,
+          this.isPlacing
+        );
+        this.updateToolbarStates();
+        this.renderHierarchy();
+        this.renderInspector();
+      }
+
+      handleLiveTransform(updates) {
+        for (const u of updates) {
+          const inst = this.state.placements.find((p) => p.instanceId === u.id);
+          if (!inst) continue;
+          inst.position = u.position;
+          inst.rotationDegrees = u.rotationDegrees;
+          inst.scale = u.scale;
+        }
+        this.renderInspector(true);
+      }
+
+      handleLiveSpawnTransform(spawnUpdate) {
+        this.state.playerSpawn.position = spawnUpdate.position;
+        this.state.playerSpawn.rotationDegrees = spawnUpdate.rotationDegrees;
+        this.renderInspector(true);
+      }
+
+      /* ----------------------------------------------------------------------
+         GROUPING & HIERARCHY
+         ---------------------------------------------------------------------- */
+      groupSelectedInstances() {
+        const instanceIds = this.selectedIds.filter((id) => id !== PLAYER_SPAWN_ID);
+        if (instanceIds.length === 0) return;
+
+        const groupIndex = this.state.groups.length + 1;
+        const groupId = `group_${Date.now().toString(36)}`;
+        const groupName = `Group ${groupIndex}`;
+
+        this.state.groups.push({ id: groupId, name: groupName });
+        for (const id of instanceIds) {
+          const inst = this.state.placements.find((p) => p.instanceId === id);
+          if (inst) inst.groupId = groupId;
+        }
+
+        this.recordHistory();
+        this.fullSync();
+        this.showToast(`Grouped ${instanceIds.length} instance(s) into "${groupName}"`);
+      }
+
+      ungroupSelectedInstances() {
+        const instanceIds = new Set(this.selectedIds.filter((id) => id !== PLAYER_SPAWN_ID));
+        for (const inst of this.state.placements) {
+          if (instanceIds.has(inst.instanceId)) {
+            inst.groupId = '';
+          }
+        }
+        this.cleanupEmptyGroups();
+        this.recordHistory();
+        this.fullSync();
+      }
+
+      cleanupEmptyGroups() {
+        const usedGroupIds = new Set(this.state.placements.map((p) => p.groupId).filter(Boolean));
+        this.state.groups = this.state.groups.filter((g) => usedGroupIds.has(g.id));
+      }
+
+      renameInstanceId(oldId, rawNewId) {
+        const newId = slugifyId(rawNewId);
+        if (!newId || newId === oldId) return false;
+        if (this.state.placements.some((p) => p.instanceId === newId)) {
+          this.showToast(`Instance ID "${newId}" already exists.`, 'error');
+          return false;
+        }
+
+        const inst = this.state.placements.find((p) => p.instanceId === oldId);
+        if (!inst) return false;
+
+        inst.instanceId = newId;
+        this.viewport.renameInstanceNode(oldId, newId);
+
+        if (this.hiddenIds.has(oldId)) {
+          this.hiddenIds.delete(oldId);
+          this.hiddenIds.add(newId);
+        }
+        if (this.lockedIds.has(oldId)) {
+          this.lockedIds.delete(oldId);
+          this.lockedIds.add(newId);
+        }
+        this.selectedIds = this.selectedIds.map((id) => (id === oldId ? newId : id));
+
+        this.recordHistory();
+        this.fullSync();
+        return true;
+      }
+
+      renderHierarchy() {
+        const listEl = document.getElementById('hierarchy-list');
+        const filter = this.hierarchyFilter.trim().toLowerCase();
+
+        let html = '';
+
+        // Always display Player Spawn at the top
+        const spawnSelected = this.selectedIds.includes(PLAYER_SPAWN_ID);
+        html += `
+          <div class="tree-row spawn-row ${spawnSelected ? 'selected' : ''}" data-select-id="${PLAYER_SPAWN_ID}">
+            <span style="color:var(--success); font-weight:700;">●</span>
+            <span class="tree-label">Player Spawn</span>
+            <span class="badge badge-ok">[${this.state.playerSpawn.position.map((v) => v.toFixed(1)).join(', ')}]</span>
+          </div>
+        `;
+
+        const filteredPlacements = this.state.placements.filter((p) => {
+          if (!filter) return true;
+          return (
+            p.instanceId.toLowerCase().includes(filter) ||
+            p.assetId.toLowerCase().includes(filter) ||
+            p.category.toLowerCase().includes(filter) ||
+            p.role.toLowerCase().includes(filter)
+          );
+        });
+
+        if (filteredPlacements.length === 0) {
+          html += `<div class="empty-state" style="margin-top:6px;">${
+            this.state.placements.length === 0
+              ? 'No instances placed yet.<br/>Select an asset and click in the 3D viewport.'
+              : 'No instances match your filter.'
+          }</div>`;
+          listEl.innerHTML = html;
+          this.bindHierarchyEvents(listEl);
+          return;
+        }
+
+        const renderInstanceRow = (p, indented = false) => {
+          const isSelected = this.selectedIds.includes(p.instanceId);
+          const isHidden = this.hiddenIds.has(p.instanceId);
+          const isLocked = this.lockedIds.has(p.instanceId);
+
+          return `
+            <div class="tree-row ${isSelected ? 'selected' : ''} ${isHidden ? 'hidden-item' : ''}" data-select-id="${escapeHtml(p.instanceId)}">
+              ${indented ? '<span class="tree-indent"></span>' : ''}
+              <span style="color:var(--text-muted); font-size:10px;">▪</span>
+              <span class="tree-label" title="${escapeHtml(p.instanceId)} (${escapeHtml(p.role)})">${escapeHtml(p.instanceId)}</span>
+              <div class="tree-actions">
+                <button class="icon-btn" data-action="rename" data-id="${escapeHtml(p.instanceId)}" title="Rename">✎</button>
+                <button class="icon-btn" data-action="dup" data-id="${escapeHtml(p.instanceId)}" title="Duplicate">⧉</button>
+                <button class="icon-btn ${isHidden ? 'active-flag' : ''}" data-action="hide" data-id="${escapeHtml(p.instanceId)}" title="${isHidden ? 'Show' : 'Hide'}">${isHidden ? '🚫' : '👁'}</button>
+                <button class="icon-btn ${isLocked ? 'active-flag' : ''}" data-action="lock" data-id="${escapeHtml(p.instanceId)}" title="${isLocked ? 'Unlock' : 'Lock'}">${isLocked ? '🔒' : '🔓'}</button>
+                <button class="icon-btn" data-action="del" data-id="${escapeHtml(p.instanceId)}" title="Delete">✕</button>
+              </div>
+            </div>
+          `;
+        };
+
+        // Render grouped items first
+        const groupedIds = new Set();
+        for (const grp of this.state.groups) {
+          const members = filteredPlacements.filter((p) => p.groupId === grp.id);
+          if (members.length === 0) continue;
+          members.forEach((m) => groupedIds.add(m.instanceId));
+
+          const isCollapsed = this.collapsedGroups.has(grp.id);
+          const allMembersSelected = members.every((m) => this.selectedIds.includes(m.instanceId));
+
+          html += `
+            <div class="tree-row group-row ${allMembersSelected ? 'selected' : ''}" data-group-id="${escapeHtml(grp.id)}">
+              <button class="icon-btn" data-action="toggle-group" data-group-id="${escapeHtml(grp.id)}">${isCollapsed ? '▸' : '▾'}</button>
+              <span class="tree-label">📁 ${escapeHtml(grp.name)} (${members.length})</span>
+              <div class="tree-actions">
+                <button class="icon-btn" data-action="rename-group" data-group-id="${escapeHtml(grp.id)}" title="Rename Group">✎</button>
+              </div>
+            </div>
+          `;
+
+          if (!isCollapsed) {
+            for (const m of members) {
+              html += renderInstanceRow(m, true);
+            }
+          }
+        }
+
+        // Render ungrouped items
+        for (const p of filteredPlacements) {
+          if (!groupedIds.has(p.instanceId)) {
+            html += renderInstanceRow(p, false);
+          }
+        }
+
+        listEl.innerHTML = html;
+        this.bindHierarchyEvents(listEl);
+      }
+
+      bindHierarchyEvents(listEl) {
+        listEl.querySelectorAll('.tree-row[data-select-id]').forEach((row) => {
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            const id = row.dataset.selectId;
+            if (this.isPlacing) this.exitPlacementMode();
+            this.handleViewportPick(id, e.shiftKey || e.ctrlKey || e.metaKey);
+          });
+        });
+
+        listEl.querySelectorAll('.tree-row[data-group-id]').forEach((row) => {
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            const gid = row.dataset.groupId;
+            const members = this.state.placements.filter((p) => p.groupId === gid).map((p) => p.instanceId);
+            if (this.isPlacing) this.exitPlacementMode();
+            this.selectedIds = members;
+            this.onSelectionChanged();
+          });
+        });
+
+        listEl.querySelectorAll('button[data-action]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const action = btn.dataset.action;
+            const id = btn.dataset.id;
+            const gid = btn.dataset.groupId;
+
+            if (action === 'toggle-group') {
+              if (this.collapsedGroups.has(gid)) this.collapsedGroups.delete(gid);
+              else this.collapsedGroups.add(gid);
+              this.renderHierarchy();
+            } else if (action === 'rename-group') {
+              const grp = this.state.groups.find((g) => g.id === gid);
+              if (grp) this.openRenameDialog('Rename Group', grp.name, (newName) => {
+                grp.name = newName.trim() || grp.name;
+                this.recordHistory();
+                this.renderHierarchy();
+              });
+            } else if (action === 'rename') {
+              this.openRenameDialog('Rename Instance ID', id, (newId) => {
+                this.renameInstanceId(id, newId);
+              });
+            } else if (action === 'dup') {
+              this.selectedIds = [id];
+              this.duplicateSelected();
+            } else if (action === 'hide') {
+              if (this.hiddenIds.has(id)) this.hiddenIds.delete(id);
+              else this.hiddenIds.add(id);
+              this.fullSync();
+            } else if (action === 'lock') {
+              if (this.lockedIds.has(id)) this.lockedIds.delete(id);
+              else this.lockedIds.add(id);
+              this.fullSync();
+            } else if (action === 'del') {
+              this.selectedIds = [id];
+              this.deleteSelected();
+            }
+          });
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         INSPECTOR PANEL RENDERING & BINDING
+         ---------------------------------------------------------------------- */
+      renderInspector(liveOnly = false) {
+        const titleEl = document.getElementById('inspector-title');
+        const bodyEl = document.getElementById('inspector-body');
+
+        // Fast numeric update during active gizmo drag without losing DOM focus
+        if (liveOnly && bodyEl.dataset.inspectorMode) {
+          const mode = bodyEl.dataset.inspectorMode;
+          if (mode === 'spawn') {
+            this.updateVec3Inputs('spawn-pos', this.state.playerSpawn.position);
+            this.updateVec3Inputs('spawn-rot', this.state.playerSpawn.rotationDegrees);
+            return;
+          }
+          if (mode === 'single' && this.selectedIds.length === 1) {
+            const inst = this.state.placements.find((p) => p.instanceId === this.selectedIds[0]);
+            if (inst) {
+              this.updateVec3Inputs('inst-pos', inst.position);
+              this.updateVec3Inputs('inst-rot', inst.rotationDegrees);
+              this.updateVec3Inputs('inst-scl', inst.scale);
+              return;
+            }
+          }
+        }
+
+        // Case 1: Player Spawn selected
+        if (this.selectedIds.length === 1 && this.selectedIds[0] === PLAYER_SPAWN_ID) {
+          bodyEl.dataset.inspectorMode = 'spawn';
+          titleEl.textContent = 'Inspector — Player Spawn';
+          const sp = this.state.playerSpawn;
+          bodyEl.innerHTML = `
+            <div class="card">
+              <div class="card-title">
+                <span>Spawn Transform</span>
+                <button id="insp-spawn-reset" class="btn btn-sm">Reset (0,0,0)</button>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <div>
+                  <label class="field-label">Position (meters)</label>
+                  ${this.renderVec3Html('spawn-pos', sp.position, 0.25)}
+                </div>
+                <div>
+                  <label class="field-label">Facing Rotation (degrees)</label>
+                  ${this.renderVec3Html('spawn-rot', sp.rotationDegrees, 15)}
+                </div>
+              </div>
+            </div>
+            <div class="empty-state">
+              Green arrow indicates player forward facing direction (+Z in local space).
+            </div>
+          `;
+
+          this.bindVec3Inputs('spawn-pos', (vals) => {
+            this.state.playerSpawn.position = vals;
+            this.viewport.updatePlayerSpawn(this.state.playerSpawn);
+            this.viewport.selectionBox.setFromObject(this.viewport.spawnGroup);
+            this.recordHistory();
+            this.renderHierarchy();
+          });
+          this.bindVec3Inputs('spawn-rot', (vals) => {
+            this.state.playerSpawn.rotationDegrees = vals;
+            this.viewport.updatePlayerSpawn(this.state.playerSpawn);
+            this.viewport.selectionBox.setFromObject(this.viewport.spawnGroup);
+            this.recordHistory();
+          });
+          document.getElementById('insp-spawn-reset').addEventListener('click', () => {
+            this.state.playerSpawn.position = [0, 0, 0];
+            this.state.playerSpawn.rotationDegrees = [0, 0, 0];
+            this.recordHistory();
+            this.fullSync();
+          });
+          return;
+        }
+
+        // Case 2: Single Instance Selected
+        if (this.selectedIds.length === 1) {
+          const inst = this.state.placements.find((p) => p.instanceId === this.selectedIds[0]);
+          if (inst) {
+            bodyEl.dataset.inspectorMode = 'single';
+            titleEl.textContent = `Inspector — ${inst.instanceId}`;
+            const isBox = inst.collision?.type === 'box';
+            const isCyl = inst.collision?.type === 'cylinder';
+
+            bodyEl.innerHTML = `
+              <div class="card">
+                <div class="card-title">
+                  <span>Identity & Asset</span>
+                  <span class="badge badge-cat">${escapeHtml(inst.category)}</span>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:7px;">
+                  <div>
+                    <label class="field-label">Instance ID</label>
+                    <input id="insp-instance-id" class="mono" type="text" value="${escapeHtml(inst.instanceId)}" />
+                  </div>
+                  <div class="grid-2">
+                    <div>
+                      <label class="field-label">Asset Reference</label>
+                      <select id="insp-asset-id">
+                        ${this.state.assets.map((a) => `<option value="${escapeHtml(a.id)}" ${a.id === inst.assetId ? 'selected' : ''}>${escapeHtml(a.id)}</option>`).join('')}
+                        ${!this.state.assets.some((a) => a.id === inst.assetId) ? `<option value="${escapeHtml(inst.assetId)}" selected>${escapeHtml(inst.assetId)} (Missing)</option>` : ''}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="field-label">Group</label>
+                      <select id="insp-group-id">
+                        <option value="">(None)</option>
+                        ${this.state.groups.map((g) => `<option value="${escapeHtml(g.id)}" ${g.id === inst.groupId ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-title">
+                  <span>Transform</span>
+                  <div style="display:flex; gap:4px;">
+                    <button id="insp-drop-ground" class="btn btn-sm" title="Place bottom of model flush on Y=0">Ground Y=0</button>
+                    <button id="insp-rot-90" class="btn btn-sm" title="Rotate +90 degrees around Y">+90° Y</button>
+                  </div>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:7px;">
+                  <div>
+                    <label class="field-label">Position (meters)</label>
+                    ${this.renderVec3Html('inst-pos', inst.position, 0.25)}
+                  </div>
+                  <div>
+                    <label class="field-label">Rotation (degrees)</label>
+                    ${this.renderVec3Html('inst-rot', inst.rotationDegrees, 15)}
+                  </div>
+                  <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                      <label class="field-label">Scale</label>
+                      <label style="font-size:10.5px; color:var(--text-secondary); cursor:pointer;">
+                        <input id="insp-uniform-scale" type="checkbox" ${this.uniformScaleLock ? 'checked' : ''} /> Uniform
+                      </label>
+                    </div>
+                    ${this.renderVec3Html('inst-scl', inst.scale, 0.1, 0.01)}
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-title"><span>Gameplay & Interaction</span></div>
+                <div class="grid-2">
+                  <div>
+                    <label class="field-label">Instance Role</label>
+                    <select id="insp-role">
+                      ${INSTANCE_ROLES.map((r) => `<option value="${r}" ${r === inst.role ? 'selected' : ''}>${r}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label">Interaction ID (optional)</label>
+                    <input id="insp-interaction-id" class="mono" type="text" placeholder="e.g. door_01" value="${escapeHtml(inst.interactionId || '')}" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-title">
+                  <span>Collision Shape</span>
+                  <button id="insp-autofit-col" class="btn btn-sm" title="Fit collision bounds to loaded 3D mesh">Auto-Fit</button>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:7px;">
+                  <div>
+                    <label class="field-label">Collision Type</label>
+                    <select id="insp-col-type">
+                      <option value="none" ${!isBox && !isCyl ? 'selected' : ''}>none</option>
+                      <option value="box" ${isBox ? 'selected' : ''}>box</option>
+                      <option value="cylinder" ${isCyl ? 'selected' : ''}>cylinder</option>
+                    </select>
+                  </div>
+
+                  ${isBox ? `
+                    <div>
+                      <label class="field-label">Box Size [Width X, Height Y, Depth Z] (m)</label>
+                      ${this.renderVec3Html('col-box-size', inst.collision.size, 0.1, 0.05)}
+                    </div>
+                  ` : ''}
+
+                  ${isCyl ? `
+                    <div class="grid-2">
+                      <div>
+                        <label class="field-label">Radius (m)</label>
+                        <input id="col-cyl-radius" type="number" step="0.05" min="0.05" value="${inst.collision.size[0] ?? 0.5}" />
+                      </div>
+                      <div>
+                        <label class="field-label">Height (m)</label>
+                        <input id="col-cyl-height" type="number" step="0.1" min="0.05" value="${inst.collision.size[1] ?? 1.5}" />
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+
+            this.bindSingleInstanceInspector(inst);
+            return;
+          }
+        }
+
+        // Case 3: Multi-Selection Inspector
+        if (this.selectedIds.length > 1) {
+          bodyEl.dataset.inspectorMode = 'multi';
+          titleEl.textContent = `Inspector — ${this.selectedIds.length} Selected`;
+          bodyEl.innerHTML = `
+            <div class="card">
+              <div class="card-title"><span>Batch Operations (${this.selectedIds.length} instances)</span></div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <div class="grid-2">
+                  <button id="multi-group" class="btn">Group Selected</button>
+                  <button id="multi-dup" class="btn">Duplicate All</button>
+                </div>
+                <div class="grid-2">
+                  <button id="multi-ground" class="btn">Snap All to Y=0</button>
+                  <button id="multi-del" class="btn danger">Delete Selected</button>
+                </div>
+                <div>
+                  <label class="field-label">Batch Assign Role</label>
+                  <select id="multi-role">
+                    <option value="">— Choose role to apply —</option>
+                    ${INSTANCE_ROLES.map((r) => `<option value="${r}">${r}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('multi-group').addEventListener('click', () => this.groupSelectedInstances());
+          document.getElementById('multi-dup').addEventListener('click', () => this.duplicateSelected());
+          document.getElementById('multi-del').addEventListener('click', () => this.deleteSelected());
+          document.getElementById('multi-ground').addEventListener('click', () => {
+            for (const id of this.selectedIds) {
+              const inst = this.state.placements.find((p) => p.instanceId === id);
+              if (inst && !this.lockedIds.has(id)) this.snapInstanceToGround(inst);
+            }
+            this.recordHistory();
+            this.fullSync();
+          });
+          document.getElementById('multi-role').addEventListener('change', (e) => {
+            if (!e.target.value) return;
+            for (const id of this.selectedIds) {
+              const inst = this.state.placements.find((p) => p.instanceId === id);
+              if (inst) inst.role = e.target.value;
+            }
+            this.recordHistory();
+            this.showToast(`Updated role to "${e.target.value}" for ${this.selectedIds.length} instances`);
+          });
+          return;
+        }
+
+        // Case 4: Nothing Selected -> Map Settings Inspector
+        bodyEl.dataset.inspectorMode = 'map';
+        titleEl.textContent = 'Inspector — Map Settings';
+        bodyEl.innerHTML = `
+          <div class="card">
+            <div class="card-title"><span>Map Metadata & Dimensions</span></div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <div>
+                <label class="field-label">Map Name</label>
+                <input id="map-edit-name" type="text" value="${escapeHtml(this.state.map.name)}" />
+              </div>
+              <div>
+                <label class="field-label">Map ID (slug)</label>
+                <input id="map-edit-id" class="mono" type="text" value="${escapeHtml(this.state.map.id)}" />
+              </div>
+              <div class="grid-3">
+                <div>
+                  <label class="field-label">Width X (m)</label>
+                  <input id="map-edit-w" type="number" min="4" step="2" value="${this.state.map.size[0]}" />
+                </div>
+                <div>
+                  <label class="field-label">Depth Z (m)</label>
+                  <input id="map-edit-d" type="number" min="4" step="2" value="${this.state.map.size[1]}" />
+                </div>
+                <div>
+                  <label class="field-label">Grid (m)</label>
+                  <input id="map-edit-grid" type="number" min="0.1" step="0.25" value="${this.state.map.gridSize}" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="empty-state">
+            Select an instance or Player Spawn in the 3D viewport or Hierarchy to inspect its transforms, role, and collision settings.
+          </div>
+        `;
+
+        document.getElementById('map-edit-name').addEventListener('change', (e) => {
+          this.state.map.name = e.target.value.trim() || 'Untitled Map';
+          this.recordHistory();
+        });
+        document.getElementById('map-edit-id').addEventListener('change', (e) => {
+          this.state.map.id = slugifyId(e.target.value);
+          e.target.value = this.state.map.id;
+          this.recordHistory();
+        });
+        document.getElementById('map-edit-w').addEventListener('change', (e) => {
+          this.state.map.size[0] = Math.max(4, Number(e.target.value) || 100);
+          this.recordHistory();
+          this.fullSync();
+        });
+        document.getElementById('map-edit-d').addEventListener('change', (e) => {
+          this.state.map.size[1] = Math.max(4, Number(e.target.value) || 100);
+          this.recordHistory();
+          this.fullSync();
+        });
+        document.getElementById('map-edit-grid').addEventListener('change', (e) => {
+          const g = Math.max(0.1, Number(e.target.value) || 1);
+          this.state.map.gridSize = g;
+          this.snapStep = g;
+          document.getElementById('num-snap-step').value = g;
+          this.recordHistory();
+          this.fullSync();
+        });
+      }
+
+      renderVec3Html(prefix, values, step = 0.1, min = undefined) {
+        const axes = ['x', 'y', 'z'];
+        const labels = ['X', 'Y', 'Z'];
+        return `
+          <div class="grid-3">
+            ${axes
+              .map(
+                (ax, i) => `
+              <div class="vec3-item">
+                <span class="vec3-tag ${ax}">${labels[i]}</span>
+                <input id="${prefix}-${ax}" type="number" step="${step}" ${min !== undefined ? `min="${min}"` : ''} value="${roundClean(values[i], 3)}" />
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        `;
+      }
+
+      updateVec3Inputs(prefix, values) {
+        ['x', 'y', 'z'].forEach((ax, i) => {
+          const el = document.getElementById(`${prefix}-${ax}`);
+          if (el && document.activeElement !== el) {
+            el.value = roundClean(values[i], 3);
+          }
+        });
+      }
+
+      bindVec3Inputs(prefix, onChange) {
+        const readVals = () =>
+          ['x', 'y', 'z'].map((ax) => Number(document.getElementById(`${prefix}-${ax}`).value) || 0);
+
+        ['x', 'y', 'z'].forEach((ax) => {
+          const el = document.getElementById(`${prefix}-${ax}`);
+          el.addEventListener('change', () => onChange(readVals()));
+        });
+      }
+
+      snapInstanceToGround(inst) {
+        const node = this.viewport.instanceNodes.get(inst.instanceId);
+        if (!node) return;
+        const modelVisual = node.getObjectByName('__model_visual__');
+        if (!modelVisual) return;
+        node.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(modelVisual);
+        if (!box.isEmpty()) {
+          inst.position[1] = roundClean(inst.position[1] - box.min.y);
+        } else {
+          inst.position[1] = 0;
+        }
+      }
+
+      bindSingleInstanceInspector(inst) {
+        document.getElementById('insp-instance-id').addEventListener('change', (e) => {
+          if (!this.renameInstanceId(inst.instanceId, e.target.value)) {
+            e.target.value = inst.instanceId;
+          }
+        });
+
+        document.getElementById('insp-asset-id').addEventListener('change', (e) => {
+          inst.assetId = e.target.value;
+          const assetDef = this.state.assets.find((a) => a.id === inst.assetId);
+          if (assetDef) inst.category = assetDef.category;
+          this.recordHistory();
+          this.fullSync();
+        });
+
+        document.getElementById('insp-group-id').addEventListener('change', (e) => {
+          inst.groupId = e.target.value;
+          this.cleanupEmptyGroups();
+          this.recordHistory();
+          this.fullSync();
+        });
+
+        this.bindVec3Inputs('inst-pos', (vals) => {
+          inst.position = vals;
+          this.recordHistory();
+          this.fullSync();
+        });
+
+        this.bindVec3Inputs('inst-rot', (vals) => {
+          inst.rotationDegrees = vals;
+          this.recordHistory();
+          this.fullSync();
+        });
+
+        const uniformChk = document.getElementById('insp-uniform-scale');
+        uniformChk.addEventListener('change', (e) => {
+          this.uniformScaleLock = e.target.checked;
+        });
+
+        ['x', 'y', 'z'].forEach((ax, idx) => {
+          const el = document.getElementById(`inst-scl-${ax}`);
+          el.addEventListener('change', () => {
+            const val = Math.max(0.01, Number(el.value) || 1);
+            if (this.uniformScaleLock) {
+              const ratio = val / (inst.scale[idx] || 1);
+              inst.scale = inst.scale.map((s) => Math.max(0.01, roundClean(s * ratio, 3)));
+            } else {
+              inst.scale[idx] = val;
+            }
+            this.recordHistory();
+            this.fullSync();
+          });
+        });
+
+        document.getElementById('insp-drop-ground').addEventListener('click', () => {
+          this.snapInstanceToGround(inst);
+          this.recordHistory();
+          this.fullSync();
+        });
+
+        document.getElementById('insp-rot-90').addEventListener('click', () => {
+          inst.rotationDegrees[1] = roundClean((inst.rotationDegrees[1] + 90) % 360);
+          this.recordHistory();
+          this.fullSync();
+        });
+
+        document.getElementById('insp-role').addEventListener('change', (e) => {
+          inst.role = e.target.value;
+          this.recordHistory();
+        });
+
+        document.getElementById('insp-interaction-id').addEventListener('change', (e) => {
+          inst.interactionId = e.target.value.trim();
+          this.recordHistory();
+        });
+
+        document.getElementById('insp-col-type').addEventListener('change', (e) => {
+          const type = e.target.value;
+          if (type === 'none') {
+            inst.collision = { type: 'none', size: [1, 1, 1] };
+          } else if (type === 'cylinder') {
+            inst.collision = { type: 'cylinder', size: [0.5, 1.5] };
+          } else {
+            inst.collision = { type: 'box', size: [1, 1, 1] };
+          }
+          this.recordHistory();
+          this.fullSync();
+        });
+
+        if (inst.collision?.type === 'box') {
+          this.bindVec3Inputs('col-box-size', (vals) => {
+            inst.collision.size = vals.map((v) => Math.max(0.05, v));
+            this.recordHistory();
+            this.fullSync();
+          });
+        } else if (inst.collision?.type === 'cylinder') {
+          document.getElementById('col-cyl-radius').addEventListener('change', (e) => {
+            inst.collision.size[0] = Math.max(0.05, Number(e.target.value) || 0.5);
+            this.recordHistory();
+            this.fullSync();
+          });
+          document.getElementById('col-cyl-height').addEventListener('change', (e) => {
+            inst.collision.size[1] = Math.max(0.05, Number(e.target.value) || 1.5);
+            this.recordHistory();
+            this.fullSync();
+          });
+        }
+
+        document.getElementById('insp-autofit-col').addEventListener('click', () => {
+          const proto = this.assets.getPrototype(inst.assetId);
+          const sx = Math.abs(inst.scale[0]) || 1;
+          const sy = Math.abs(inst.scale[1]) || 1;
+          const sz = Math.abs(inst.scale[2]) || 1;
+          const w = Math.max(0.1, roundClean(proto.size.x * sx, 2));
+          const h = Math.max(0.1, roundClean(proto.size.y * sy, 2));
+          const d = Math.max(0.1, roundClean(proto.size.z * sz, 2));
+
+          if (inst.collision?.type === 'cylinder') {
+            inst.collision.size = [roundClean(Math.max(w, d) / 2, 2), h];
+          } else {
+            inst.collision = { type: 'box', size: [w, h, d] };
+          }
+          this.recordHistory();
+          this.fullSync();
+          this.showToast('Collision bounds fitted to model dimensions');
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         MODALS: NEW MAP, EXPORT VALIDATION, RENAME, HELP
+         ---------------------------------------------------------------------- */
+      openModal(title, bodyHtml, buttons) {
+        const backdrop = document.getElementById('modal-backdrop');
+        document.getElementById('modal-title').textContent = title;
+        const bodyEl = document.getElementById('modal-body');
+        const footerEl = document.getElementById('modal-footer');
+        bodyEl.innerHTML = bodyHtml;
+        footerEl.innerHTML = '';
+
+        buttons.forEach((btnDef) => {
+          const btn = document.createElement('button');
+          btn.className = `btn ${btnDef.className || ''}`;
+          btn.textContent = btnDef.label;
+          btn.addEventListener('click', () => btnDef.onClick(bodyEl));
+          footerEl.appendChild(btn);
+        });
+
+        backdrop.classList.remove('hidden');
+      }
+
+      closeModal() {
+        document.getElementById('modal-backdrop').classList.add('hidden');
+      }
+
+      openNewMapDialog() {
+        const html = `
+          <div>
+            <label class="field-label">Map Name</label>
+            <input id="new-map-name" type="text" value="Survival Outpost" />
+          </div>
+          <div class="grid-3">
+            <div>
+              <label class="field-label">Width X (m)</label>
+              <input id="new-map-w" type="number" min="10" step="10" value="100" />
+            </div>
+            <div>
+              <label class="field-label">Depth Z (m)</label>
+              <input id="new-map-d" type="number" min="10" step="10" value="100" />
+            </div>
+            <div>
+              <label class="field-label">Grid Size (m)</label>
+              <input id="new-map-grid" type="number" min="0.25" step="0.25" value="1" />
+            </div>
+          </div>
+          <label style="display:flex; align-items:center; gap:6px; color:var(--text-secondary); cursor:pointer;">
+            <input id="new-map-keep-assets" type="checkbox" checked />
+            Keep currently imported Asset Library definitions
+          </label>
+        `;
+
+        this.openModal('Create New Map', html, [
+          { label: 'Cancel', onClick: () => this.closeModal() },
+          {
+            label: 'Create Map',
+            className: 'primary',
+            onClick: () => {
+              const name = document.getElementById('new-map-name').value.trim() || 'Untitled Map';
+              const w = Math.max(10, Number(document.getElementById('new-map-w').value) || 100);
+              const d = Math.max(10, Number(document.getElementById('new-map-d').value) || 100);
+              const g = Math.max(0.1, Number(document.getElementById('new-map-grid').value) || 1);
+              const keepAssets = document.getElementById('new-map-keep-assets').checked;
+
+              const preservedAssets = keepAssets ? deepClone(this.state.assets) : [];
+              if (!keepAssets) {
+                this.assets.cache.clear();
+                this.activeAssetId = null;
+              }
+
+              this.state = this.createDefaultState();
+              this.state.map = { id: slugifyId(name), name, size: [w, d], gridSize: g };
+              this.state.assets = preservedAssets;
+              this.snapStep = g;
+              document.getElementById('num-snap-step').value = g;
+
+              this.selectedIds = [];
+              this.hiddenIds.clear();
+              this.lockedIds.clear();
+              this.exitPlacementMode();
+              this.history.clear();
+              this.recordHistory();
+              this.fullSync();
+              this.closeModal();
+              this.showToast(`Created new map "${name}"`, 'success');
+            }
+          }
+        ]);
+      }
+
+      openExportValidationModal() {
+        const result = validateMapState(this.state, this.assets);
+        const exportObj = buildCleanExportObject(this.state);
+        const jsonString = JSON.stringify(exportObj, null, 2);
+
+        let html = `<ul class="val-list">`;
+        if (result.errors.length === 0 && result.warnings.length === 0) {
+          html += `<li class="val-item ok">✓ All validation checks passed! Ready to export (${this.state.placements.length} instances, ${this.state.assets.length} assets).</li>`;
+        }
+        for (const err of result.errors) {
+          html += `<li class="val-item error">✕ <b>Error:</b> ${escapeHtml(err)}</li>`;
+        }
+        for (const warn of result.warnings) {
+          html += `<li class="val-item warning">⚠ <b>Warning:</b> ${escapeHtml(warn)}</li>`;
+        }
+        html += `</ul>`;
+
+        if (result.isValid) {
+          html += `
+            <div>
+              <label class="field-label">JSON Output Preview (${this.state.map.id}.json)</label>
+              <div class="manifest-box" style="max-height:220px;">${escapeHtml(jsonString)}</div>
+            </div>
+          `;
+        }
+
+        const buttons = [{ label: 'Close', onClick: () => this.closeModal() }];
+        if (result.isValid) {
+          buttons.push({
+            label: result.warnings.length > 0 ? 'Export Anyway (.json)' : 'Download Map (.json)',
+            className: 'primary',
+            onClick: async () => {
+              try {
+                const filename = `${this.state.map.id || 'map'}.json`;
+                const savedPath = await this.downloadJsonFile(filename, jsonString);
+                this.closeModal();
+                this.showToast(savedPath
+                  ? `Exported ${savedPath}`
+                  : `Downloaded ${filename}; move it to assets/generated/maps/`, 'success');
+              } catch (error) {
+                console.error('Map export failed:', error);
+                this.showToast(`Map export failed: ${error.message}`, 'error');
+              }
+            }
+          });
+        }
+
+        this.openModal('Map Validation & Export', html, buttons);
+      }
+
+      async downloadJsonFile(filename, content) {
+        const blob = new Blob([content], { type: 'application/json' });
+        const savedPath = await saveGeneratedFile(['maps'], filename, blob);
+        if (savedPath) return savedPath;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return null;
+      }
+
+      openRenameDialog(title, currentVal, onConfirm) {
+        const html = `
+          <div>
+            <label class="field-label">New Name / Identifier</label>
+            <input id="modal-rename-input" class="mono" type="text" value="${escapeHtml(currentVal)}" />
+          </div>
+        `;
+        this.openModal(title, html, [
+          { label: 'Cancel', onClick: () => this.closeModal() },
+          {
+            label: 'Apply',
+            className: 'primary',
+            onClick: () => {
+              const val = document.getElementById('modal-rename-input').value;
+              onConfirm(val);
+              this.closeModal();
+            }
+          }
+        ]);
+        setTimeout(() => {
+          const inp = document.getElementById('modal-rename-input');
+          if (inp) {
+            inp.focus();
+            inp.select();
+          }
+        }, 30);
+      }
+
+      openHelpDialog() {
+        const html = `
+          <div style="display:flex; flex-direction:column; gap:10px; line-height:1.5;">
+            <div>
+              <b>1. Import Models:</b> Drag and drop <code>.glb</code> / <code>.gltf</code> files into the Asset Library. Configure each model's stable ID, category, and project-relative path (e.g., <code>assets/generated/models/furniture/medical_cabinet.glb</code>).
+            </div>
+            <div>
+              <b>2. Place & Arrange:</b> Click an asset in the library to enter Placement Mode, then click on the ground plane. Use <span class="kbd">W</span> (Move), <span class="kbd">E</span> (Rotate), and <span class="kbd">R</span> (Scale) gizmos or numeric Inspector fields.
+            </div>
+            <div>
+              <b>3. Keyboard Shortcuts:</b>
+              <ul style="margin-left:18px; margin-top:4px; color:var(--text-secondary);">
+                <li><span class="kbd">W</span> / <span class="kbd">E</span> / <span class="kbd">R</span> — Move / Rotate / Scale gizmo</li>
+                <li><span class="kbd">P</span> — Toggle Asset Placement Mode (<span class="kbd">Q</span> rotates ghost 90°)</li>
+                <li><span class="kbd">F</span> — Frame camera on selection</li>
+                <li><span class="kbd">Ctrl+D</span> — Duplicate selected instances</li>
+                <li><span class="kbd">Delete</span> — Delete selected instances</li>
+                <li><span class="kbd">Ctrl+Z</span> / <span class="kbd">Ctrl+Y</span> — Undo / Redo</li>
+                <li><span class="kbd">Shift+Click</span> — Multi-select in viewport or hierarchy</li>
+              </ul>
+            </div>
+          </div>
+        `;
+        this.openModal('Map Builder Guide & Shortcuts', html, [
+          { label: 'Got It', className: 'primary', onClick: () => this.closeModal() }
+        ]);
+      }
+
+      /* ----------------------------------------------------------------------
+         UI EVENT BINDINGS
+         ---------------------------------------------------------------------- */
+      bindUI() {
+        // Toolbar file actions
+        document.getElementById('btn-new-map').addEventListener('click', () => this.openNewMapDialog());
+        document.getElementById('btn-export-map').addEventListener('click', () => this.openExportValidationModal());
+
+        const loadInput = document.getElementById('input-load-json');
+        document.getElementById('btn-load-map').addEventListener('click', () => loadInput.click());
+        loadInput.addEventListener('change', async (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          try {
+            const text = await file.text();
+            const migrated = parseAndMigrateMapJson(text);
+            this.state = migrated;
+            this.snapStep = migrated.map.gridSize;
+            document.getElementById('num-snap-step').value = this.snapStep;
+            this.selectedIds = [];
+            this.hiddenIds.clear();
+            this.lockedIds.clear();
+            this.exitPlacementMode();
+            this.history.clear();
+            this.recordHistory();
+            this.fullSync();
+            this.showToast(`Loaded map "${migrated.map.name}" (${migrated.placements.length} instances)`, 'success');
+          } catch (err) {
+            this.showToast(err.message, 'error');
+          } finally {
+            loadInput.value = '';
+          }
+        });
+
+        // History
+        document.getElementById('btn-undo').addEventListener('click', () => this.undo());
+        document.getElementById('btn-redo').addEventListener('click', () => this.redo());
+
+        // Gizmo & Tools
+        document.getElementById('tool-translate').addEventListener('click', () => {
+          this.exitPlacementMode();
+          this.gizmoMode = 'translate';
+          this.onSelectionChanged();
+        });
+        document.getElementById('tool-rotate').addEventListener('click', () => {
+          this.exitPlacementMode();
+          this.gizmoMode = 'rotate';
+          this.onSelectionChanged();
+        });
+        document.getElementById('tool-scale').addEventListener('click', () => {
+          this.exitPlacementMode();
+          this.gizmoMode = 'scale';
+          this.onSelectionChanged();
+        });
+        document.getElementById('tool-place').addEventListener('click', () => {
+          if (this.isPlacing) this.exitPlacementMode();
+          else this.enterPlacementMode();
+        });
+        document.getElementById('btn-select-spawn').addEventListener('click', () => {
+          this.exitPlacementMode();
+          this.selectedIds = [PLAYER_SPAWN_ID];
+          this.onSelectionChanged();
+        });
+
+        // Duplicate / Delete
+        document.getElementById('btn-duplicate').addEventListener('click', () => this.duplicateSelected());
+        document.getElementById('btn-delete').addEventListener('click', () => this.deleteSelected());
+
+        // Snapping
+        document.getElementById('chk-grid-snap').addEventListener('change', (e) => {
+          this.gridSnap = e.target.checked;
+          this.viewport.setSnapSettings(this.gridSnap, this.snapStep, this.rotSnap, this.rotStep);
+        });
+        document.getElementById('num-snap-step').addEventListener('change', (e) => {
+          this.snapStep = Math.max(0.05, Number(e.target.value) || 1);
+          e.target.value = this.snapStep;
+          this.viewport.setSnapSettings(this.gridSnap, this.snapStep, this.rotSnap, this.rotStep);
+        });
+        document.getElementById('chk-rot-snap').addEventListener('change', (e) => {
+          this.rotSnap = e.target.checked;
+          this.viewport.setSnapSettings(this.gridSnap, this.snapStep, this.rotSnap, this.rotStep);
+        });
+        document.getElementById('sel-rot-step').addEventListener('change', (e) => {
+          this.rotStep = Number(e.target.value) || 15;
+          this.viewport.setSnapSettings(this.gridSnap, this.snapStep, this.rotSnap, this.rotStep);
+        });
+
+        // Help & Modal close
+        document.getElementById('btn-help').addEventListener('click', () => this.openHelpDialog());
+        document.getElementById('modal-close').addEventListener('click', () => this.closeModal());
+
+        // Asset Library Import & Drag-Drop
+        const glbInput = document.getElementById('input-import-glb');
+        const dropzone = document.getElementById('asset-dropzone');
+        document.getElementById('btn-import-glb').addEventListener('click', () => glbInput.click());
+        document.getElementById('btn-add-stub-asset').addEventListener('click', () => this.addStubAssetReference());
+        dropzone.addEventListener('click', () => glbInput.click());
+
+        glbInput.addEventListener('change', (e) => {
+          if (e.target.files?.length) {
+            this.handleImportGlbFiles(e.target.files);
+            glbInput.value = '';
+          }
+        });
+
+        ['dragenter', 'dragover'].forEach((evt) => {
+          dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropzone.classList.add('drag-over');
+          });
+        });
+        ['dragleave', 'drop'].forEach((evt) => {
+          dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('drag-over');
+          });
+        });
+        dropzone.addEventListener('drop', (e) => {
+          if (e.dataTransfer?.files?.length) {
+            this.handleImportGlbFiles(e.dataTransfer.files);
+          }
+        });
+
+        // Selected Asset Definition Editor
+        document.getElementById('asset-edit-name').addEventListener('change', (e) => {
+          const asset = this.state.assets.find((a) => a.id === this.activeAssetId);
+          if (!asset) return;
+          asset.name = e.target.value.trim() || humanizeId(asset.id);
+          this.recordHistory();
+          this.renderAssetLibrary();
+        });
+
+        document.getElementById('asset-edit-id').addEventListener('change', (e) => {
+          const asset = this.state.assets.find((a) => a.id === this.activeAssetId);
+          if (!asset) return;
+          const oldId = asset.id;
+          const newId = slugifyId(e.target.value);
+          if (newId === oldId) return;
+          if (this.state.assets.some((a) => a.id === newId)) {
+            this.showToast(`Asset ID "${newId}" is already in use.`, 'error');
+            e.target.value = oldId;
+            return;
+          }
+
+          asset.id = newId;
+          if (asset.path === `assets/generated/models/${asset.category}/${oldId}.glb`) {
+            asset.path = `assets/generated/models/${asset.category}/${newId}.glb`;
+          }
+          this.assets.renamePrototype(oldId, newId);
+          this.state.placements.forEach((p) => {
+            if (p.assetId === oldId) p.assetId = newId;
+          });
+          this.activeAssetId = newId;
+          this.recordHistory();
+          this.fullSync();
+        });
+
+        document.getElementById('asset-edit-category').addEventListener('change', (e) => {
+          const asset = this.state.assets.find((a) => a.id === this.activeAssetId);
+          if (!asset) return;
+          const oldCat = asset.category;
+          const newCat = e.target.value;
+          asset.category = newCat;
+          if (asset.path === `assets/generated/models/${oldCat}/${asset.id}.glb`) {
+            asset.path = `assets/generated/models/${newCat}/${asset.id}.glb`;
+          }
+          this.state.placements.forEach((p) => {
+            if (p.assetId === asset.id) p.category = newCat;
+          });
+          this.recordHistory();
+          this.fullSync();
+        });
+
+        document.getElementById('asset-edit-path').addEventListener('change', (e) => {
+          const asset = this.state.assets.find((a) => a.id === this.activeAssetId);
+          if (!asset) return;
+          asset.path = e.target.value.trim();
+          this.recordHistory();
+          this.renderAssetLibrary();
+          this.renderManifestSnippet();
+        });
+
+        document.getElementById('btn-place-at-origin').addEventListener('click', () => {
+          if (this.activeAssetId) {
+            this.placeInstanceAt([0, 0, 0], 0);
+            this.showToast(`Placed "${this.activeAssetId}" at origin`);
+          }
+        });
+
+        document.getElementById('btn-remove-asset').addEventListener('click', () => {
+          if (this.activeAssetId) this.removeAsset(this.activeAssetId);
+        });
+
+        document.getElementById('btn-copy-manifest').addEventListener('click', async () => {
+          const text = document.getElementById('manifest-snippet').textContent;
+          try {
+            await navigator.clipboard.writeText(text);
+            this.showToast('Asset manifest snippet copied to clipboard', 'success');
+          } catch {
+            this.showToast('Select the snippet box and press Ctrl+C to copy.', 'warning');
+          }
+        });
+
+        // Viewport HUD Camera & Overlay Buttons
+        document.getElementById('btn-view-persp').addEventListener('click', () => {
+          this.viewport.setViewMode('perspective');
+          document.getElementById('btn-view-persp').classList.add('active');
+          document.getElementById('btn-view-top').classList.remove('active');
+        });
+        document.getElementById('btn-view-top').addEventListener('click', () => {
+          this.viewport.setViewMode('top');
+          document.getElementById('btn-view-top').classList.add('active');
+          document.getElementById('btn-view-persp').classList.remove('active');
+        });
+        document.getElementById('btn-frame-selected').addEventListener('click', () => {
+          this.viewport.frameTarget(this.selectedIds);
+        });
+        document.getElementById('btn-reset-cam').addEventListener('click', () => {
+          this.viewport.frameTarget([]);
+        });
+
+        const btnColliders = document.getElementById('btn-toggle-colliders');
+        btnColliders.addEventListener('click', () => {
+          const next = !this.viewport.showColliders;
+          this.viewport.setCollidersVisible(next);
+          btnColliders.classList.toggle('active', next);
+        });
+
+        const btnGrid = document.getElementById('btn-toggle-grid');
+        btnGrid.addEventListener('click', () => {
+          const next = !this.viewport.showGrid;
+          this.viewport.setGridVisible(next);
+          btnGrid.classList.toggle('active', next);
+        });
+
+        document.getElementById('btn-banner-action').addEventListener('click', () => this.exitPlacementMode());
+
+        // Hierarchy controls
+        document.getElementById('hierarchy-search').addEventListener('input', (e) => {
+          this.hierarchyFilter = e.target.value;
+          this.renderHierarchy();
+        });
+        document.getElementById('btn-group-selected').addEventListener('click', () => this.groupSelectedInstances());
+        document.getElementById('btn-ungroup-selected').addEventListener('click', () => this.ungroupSelectedInstances());
+
+        // Global Keyboard Shortcuts (ignoring text inputs)
+        window.addEventListener('keydown', (e) => {
+          const tag = document.activeElement?.tagName;
+          const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+            if (isTyping) return;
+            e.preventDefault();
+            if (e.shiftKey) this.redo();
+            else this.undo();
+            return;
+          }
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+            if (isTyping) return;
+            e.preventDefault();
+            this.redo();
+            return;
+          }
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+            if (isTyping) return;
+            e.preventDefault();
+            this.duplicateSelected();
+            return;
+          }
+
+          if (isTyping) return;
+
+          switch (e.key.toLowerCase()) {
+            case 'escape':
+              this.closeModal();
+              if (this.isPlacing) {
+                this.exitPlacementMode();
+              } else if (this.selectedIds.length > 0) {
+                this.selectedIds = [];
+                this.onSelectionChanged();
+              }
+              break;
+            case 'w':
+              this.exitPlacementMode();
+              this.gizmoMode = 'translate';
+              this.onSelectionChanged();
+              break;
+            case 'e':
+              this.exitPlacementMode();
+              this.gizmoMode = 'rotate';
+              this.onSelectionChanged();
+              break;
+            case 'r':
+              this.exitPlacementMode();
+              this.gizmoMode = 'scale';
+              this.onSelectionChanged();
+              break;
+            case 'p':
+              if (this.isPlacing) this.exitPlacementMode();
+              else this.enterPlacementMode();
+              break;
+            case 'q':
+              if (this.isPlacing) this.viewport.rotateGhost(90);
+              break;
+            case 'f':
+              this.viewport.frameTarget(this.selectedIds);
+              break;
+            case 'delete':
+            case 'backspace':
+              e.preventDefault();
+              this.deleteSelected();
+              break;
+          }
+        });
+      }
+    }
+
+    // Boot application
+    window.mapBuilder = new MapBuilderApp();
+  </script>
+</body>
+</html>

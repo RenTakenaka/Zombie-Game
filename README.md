@@ -1,4 +1,4 @@
-# Zombie Survival - Modular Source
+# Zombie-Game
 
 ## Run
 
@@ -15,6 +15,23 @@ Builder, Combat Lab, and Asset Foundry. Use **Choose Folder** and select the
 project root to save supported editor exports directly under `assets/generated/`.
 If browser folder access is unavailable, the editors download files for manual
 placement.
+
+## Deploy to Vercel
+
+This is a static site: there is no server-side runtime, package install, or build
+step. The root `vercel.json` configures Vercel to serve the repository root
+directly and applies basic response security headers.
+
+1. Push the complete project (including `index.html`, `js/`, `css/`, `tools/`,
+   and `assets/`) to GitHub.
+2. Import the repository in Vercel.
+3. Use the repository root as the **Root Directory**. Keep the framework preset
+   as **Other**; the build command is disabled and the output directory is `.`.
+4. Deploy. The game opens at `/`; the editor tools are loaded from `/tools/`.
+
+The game currently loads Three.js, Tailwind CSS, and Google Fonts from external
+CDNs, so those services must be reachable by visitors. Generated files and
+browser-local exports are not automatically persisted by Vercel.
 
 ## Structure
 
@@ -74,5 +91,3 @@ also available through `window.SurvivalGame.assets`.
 
 The Map Builder saves map layouts as JSON. Runtime loading for custom maps is
 not yet implemented.
-
-# Zombie-Game
