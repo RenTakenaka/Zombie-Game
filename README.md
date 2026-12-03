@@ -16,6 +16,8 @@ project root to save supported editor exports directly under `assets/generated/`
 If browser folder access is unavailable, the editors download files for manual
 placement.
 
+See [CHANGELOG.md](./CHANGELOG.md) for a summary of notable project updates.
+
 ## Deploy to Vercel
 
 This is a static site: there is no server-side runtime, package install, or build
@@ -55,6 +57,7 @@ browser-local exports are not automatically persisted by Vercel.
 
 - Left-click / touch **USE**: use the selected item, swing melee weapons, or fire guns
 - Hold left-click with automatic guns to sustain fire
+- Right-click: aim the selected firearm
 - `R`: reload the selected firearm
 - `F`: toggle the flashlight while it is selected
 - `E`: interact with pickups, containers, and functional stations
@@ -68,10 +71,10 @@ pistol ammunition. The main game includes axe, knife, sword, pistol, assault
 rifle, sniper rifle, shotgun, and machine gun; first-person procedural models;
 alternating sword swings; firearm recoil and reload animations; hitscan spread;
 pooled firing effects; ammo reserves; and damageable practice targets. Firearms
-do not use aim-down-sights. Zombie waves, survival combat, barricade placement,
-and a generator-powered extraction holdout are now part of the main game. The
-standalone Combat Lab remains available from the workbench as a separate
-prototype.
+support aiming and can be fitted with suppressors at workbenches. Zombie waves,
+survival combat, barricade placement, and a generator-powered extraction
+holdout are also part of the main game. The standalone Combat Lab remains
+available from the workbench as a separate prototype.
 
 Click **RESET FURNITURE LOOT** in the developer menu or inventory loot tab to
 reset furniture loot and respawn Testing Grounds pickups. The developer menu can

@@ -439,7 +439,7 @@ class HUDController {
 
                     const fallback = weapon.category === 'melee'
                         ? `LMB attack · ${Math.ceil(state.stamina || 0)} stamina`
-                        : 'LMB fire · R reload · no ADS';
+                        : 'LMB fire · RMB aim · R reload';
                     const feedback = state.feedbackTimer > 0 && state.feedback
                         ? `${state.feedback}${state.feedbackRange ? ` · ${state.feedbackRange}` : ''}`
                         : fallback;

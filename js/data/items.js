@@ -373,7 +373,7 @@ const LOOT_RARITY_TIERS = Object.freeze({
                 weight: 4.1,
                 usable: false,
                 hint: '[LMB] Precision shot · [R] Reload · [Q] Drop',
-                description: 'A high-damage precision rifle with a slow bolt cycle. No aim-down-sights.',
+                description: 'A high-damage precision rifle with a slow bolt cycle and magnified aim.',
                 stats: { Damage: '96', Magazine: '5', 'Fire mode': 'Bolt action' },
                 accentColor: '#c084fc',
                 svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full"><path d="M2 11h20v2H2zM5 11V8h4v3M10 13v4M16 11V7h5v4M18 7V5"/></svg>`
